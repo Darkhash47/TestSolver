@@ -31,41 +31,120 @@ public final class GeminiClient {
     private GeminiClient() {
     }
 
+    private static final String LIST_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200";
+
+    /** Запасной список, если получить список моделей не удалось. Новые модели идут первыми. */
+    private static final String[] FALLBACK = {
+            "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+            "gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash"};
+
+    /** Модели, которые реально доступны этому ключу (берутся из ListModels). */
+    private static volatile List<String> discovered = null;
+    private static volatile long discoveredAt = 0;
+
     /**
-     * Отправляет запрос. Если модель не найдена, пробует запасные модели.
-     * Если быстрый режим не поддерживается моделью, повторяет без него.
+     * Отправляет запрос. Пробует выбранную модель, потом доступные ключу модели Flash,
+     * потом запасной список. Если Google в ошибке 404 советует другую модель, пробует её.
      */
     public static String ask(String key, String model, boolean quick, String system,
                              String user, String imageB64) throws Exception {
         List<String> models = new ArrayList<>();
-        String m0 = cleanModel(model);
-        if (!m0.isEmpty()) models.add(m0);
-        String[] backups = {"gemini-flash-lite-latest", "gemini-flash-latest",
-                "gemini-2.5-flash-lite", "gemini-2.5-flash"};
-        for (String b : backups) if (!models.contains(b)) models.add(b);
+        addModel(models, model);
+        List<String> found = discovered;
+        if (found == null || System.currentTimeMillis() - discoveredAt > 6 * 3600_000L) {
+            try {
+                found = discover(key);
+            } catch (Exception ignored) {
+            }
+        }
+        if (found != null) for (String m : found) addModel(models, m);
+        for (String m : FALLBACK) addModel(models, m);
 
-        Exception last = null;
-        for (String m : models) {
+        Exception best = null;
+        int bestRank = -1;
+        int tries = 0;
+        for (int i = 0; i < models.size() && tries < 6; i++) {
+            String m = models.get(i);
+            tries++;
             try {
                 return callQuick(key, m, quick, system, user, imageB64);
             } catch (HttpError e) {
-                // 404: модели нет, 429: лимит, 5xx: модель перегружена. Пробуем следующую.
+                if (e.code == 404) {
+                    // "...Please update your code to use models/gemini-X..."
+                    java.util.regex.Matcher mt = java.util.regex.Pattern
+                            .compile("use models/([a-z0-9.\\-]+)").matcher(String.valueOf(e.getMessage()));
+                    if (mt.find()) {
+                        String sug = mt.group(1).replaceAll("[.\\-]+$", "");
+                        if (!models.contains(sug)) models.add(i + 1, sug);
+                    }
+                }
                 if (e.code == 404 || e.code == 429 || e.code >= 500) {
-                    last = e;
+                    int rank = e.code >= 500 ? 3 : e.code == 429 ? 2 : 0;
+                    if (rank > bestRank) {
+                        best = e;
+                        bestRank = rank;
+                    }
                     continue;
                 }
                 throw e;
             } catch (java.net.SocketTimeoutException e) {
-                last = new Exception("сервер долго не отвечает (" + m + ")");
+                if (1 > bestRank) {
+                    best = new Exception("сервер Google долго не отвечает");
+                    bestRank = 1;
+                }
             }
         }
-        if (last instanceof HttpError && ((HttpError) last).code == 429) {
-            throw new Exception("Лимит бесплатного ключа исчерпан, подожди минуту");
+        if (bestRank == 3) throw new Exception("Модели Gemini сейчас перегружены, попробуй через минуту");
+        if (bestRank == 2) throw new Exception("Лимит бесплатного ключа исчерпан, подожди минуту");
+        if (bestRank == 0) throw new Exception("Не нашёл доступную модель. Нажми «Lite» в приложении или проверь ключ");
+        throw best != null ? best : new Exception("Нет доступной модели");
+    }
+
+    private static void addModel(List<String> list, String m) {
+        m = cleanModel(m);
+        if (!m.isEmpty() && !list.contains(m)) list.add(m);
+    }
+
+    /** Получает список моделей Flash, доступных ключу. Lite и более новые идут первыми. */
+    public static List<String> discover(String key) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(LIST_URL).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        c.setRequestProperty("x-goog-api-key", key.trim());
+        int code = c.getResponseCode();
+        InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+        String body = is == null ? "" : readAll(is);
+        if (code >= 400) throw new HttpError(code, "HTTP " + code);
+        JSONArray arr = new JSONObject(body).optJSONArray("models");
+        List<String> out = new ArrayList<>();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject m = arr.getJSONObject(i);
+                String name = cleanModel(m.optString("name"));
+                if (!name.startsWith("gemini") || !name.contains("flash")) continue;
+                if (name.matches(".*(tts|image|live|audio|embed|robotics|transcribe|translate|omni|exp|thinking|computer).*")) continue;
+                JSONArray meth = m.optJSONArray("supportedGenerationMethods");
+                if (meth == null || !meth.toString().contains("generateContent")) continue;
+                out.add(name);
+            }
         }
-        if (last instanceof HttpError && ((HttpError) last).code >= 500) {
-            throw new Exception("Все модели Gemini сейчас перегружены, попробуй через минуту");
-        }
-        throw last != null ? last : new Exception("Нет доступной модели");
+        java.util.Collections.sort(out, (x, y) -> {
+            int lx = x.contains("lite") ? 0 : 1, ly = y.contains("lite") ? 0 : 1;
+            if (lx != ly) return lx - ly;
+            int px = x.contains("preview") ? 1 : 0, py = y.contains("preview") ? 1 : 0;
+            if (px != py) return px - py;
+            return Double.compare(version(y), version(x));
+        });
+        if (out.size() > 6) out = new ArrayList<>(out.subList(0, 6));
+        discovered = out;
+        discoveredAt = System.currentTimeMillis();
+        return out;
+    }
+
+    private static double version(String name) {
+        if (name.contains("latest")) return 99;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("gemini-(\\d+(?:\\.\\d+)?)").matcher(name);
+        return m.find() ? Double.parseDouble(m.group(1)) : 0;
     }
 
     /**
@@ -107,13 +186,7 @@ public final class GeminiClient {
         lastWarm = now;
         new Thread(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(BASE + "?pageSize=1").openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                c.setRequestProperty("x-goog-api-key", key.trim());
-                int code = c.getResponseCode();
-                InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
-                if (is != null) readAll(is);
+                discover(key);
             } catch (Exception ignored) {
                 lastWarm = 0;
             }
