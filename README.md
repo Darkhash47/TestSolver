@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/187c909a-6146-488c-a7b3-5620b9d87652
+
 <div align="center">
 
 <img src="docs/icon.png" width="96" alt="Test Solver icon">
@@ -39,7 +43,11 @@ asks Google Gemini and outlines the correct option in green.
 
 ## Video guide
 
-https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
+
+
+https://github.com/user-attachments/assets/59100028-923c-430e-9f8d-81481af7ac69
+
+
 
 ## Installation
 
