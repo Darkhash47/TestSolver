@@ -11,6 +11,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Минимальный клиент Gemini API без сторонних библиотек. */
 public final class GeminiClient {
@@ -38,8 +40,8 @@ public final class GeminiClient {
         List<String> models = new ArrayList<>();
         String m0 = cleanModel(model);
         if (!m0.isEmpty()) models.add(m0);
-        String[] backups = {"gemini-flash-latest", "gemini-flash-lite-latest",
-                "gemini-2.5-flash", "gemini-2.5-flash-lite"};
+        String[] backups = {"gemini-flash-lite-latest", "gemini-flash-latest",
+                "gemini-2.5-flash-lite", "gemini-2.5-flash"};
         for (String b : backups) if (!models.contains(b)) models.add(b);
 
         Exception last = null;
@@ -66,14 +68,56 @@ public final class GeminiClient {
         throw last != null ? last : new Exception("Нет доступной модели");
     }
 
+    /**
+     * Режим "размышлений": 0 = thinkingBudget 0 (Gemini 2.x), 1 = thinkingLevel minimal (Gemini 3.x),
+     * 2 = без настройки. Какой режим принимает модель, запоминаем, чтобы не тратить время на 400.
+     */
+    private static final Map<String, Integer> THINK_MODE = new ConcurrentHashMap<>();
+
     private static String callQuick(String key, String m, boolean quick, String system,
                                     String user, String imageB64) throws Exception {
-        try {
-            return call(key, m, quick, system, user, imageB64);
-        } catch (HttpError e) {
-            if (e.code == 400 && quick) return call(key, m, false, system, user, imageB64);
-            throw e;
+        if (!quick) return call(key, m, 2, system, user, imageB64);
+        Integer cached = THINK_MODE.get(m);
+        int mode = cached != null ? cached : 0;
+        while (true) {
+            try {
+                String r = call(key, m, mode, system, user, imageB64);
+                THINK_MODE.put(m, mode);
+                return r;
+            } catch (HttpError e) {
+                if (e.code == 400 && mode < 2) {
+                    mode++;
+                    continue;
+                }
+                throw e;
+            }
         }
+    }
+
+    private static volatile long lastWarm = 0;
+
+    /**
+     * Заранее открывает TLS-соединение с Google, чтобы настоящий запрос не ждал рукопожатия.
+     * Соединение потом переиспользуется (keep-alive).
+     */
+    public static void warmUp(final String key) {
+        if (key == null || key.trim().isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastWarm < 40000) return;
+        lastWarm = now;
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(BASE + "?pageSize=1").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("x-goog-api-key", key.trim());
+                int code = c.getResponseCode();
+                InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+                if (is != null) readAll(is);
+            } catch (Exception ignored) {
+                lastWarm = 0;
+            }
+        }).start();
     }
 
     private static String cleanModel(String m) {
@@ -83,7 +127,7 @@ public final class GeminiClient {
         return m;
     }
 
-    private static String call(String key, String model, boolean quick, String system,
+    private static String call(String key, String model, int thinkMode, String system,
                                String user, String imageB64) throws Exception {
         JSONObject body = new JSONObject();
 
@@ -107,8 +151,12 @@ public final class GeminiClient {
         JSONObject gen = new JSONObject();
         gen.put("temperature", 0);
         gen.put("responseMimeType", "application/json");
-        if (quick) {
+        if (thinkMode == 0) {
+            gen.put("maxOutputTokens", 400);
             gen.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
+        } else if (thinkMode == 1) {
+            gen.put("maxOutputTokens", 600);
+            gen.put("thinkingConfig", new JSONObject().put("thinkingLevel", "minimal"));
         }
         body.put("generationConfig", gen);
 
@@ -128,7 +176,6 @@ public final class GeminiClient {
         int code = c.getResponseCode();
         InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
         String resp = is == null ? "" : readAll(is);
-        c.disconnect();
 
         if (code >= 400) {
             String msg = resp;

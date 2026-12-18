@@ -40,7 +40,7 @@ import java.util.Set;
 
 public class SolverService extends AccessibilityService {
 
-    private static final int MAX_ITEMS = 400;
+    private static final int MAX_ITEMS = 250;
 
     private static final String SYS_TEXT =
             "Ты помощник для решения тестов. Тебе дают список текстовых элементов с экрана телефона "
@@ -51,9 +51,10 @@ public class SolverService extends AccessibilityService {
                     + "- Если вариантов нет (открытый вопрос), ids оставь пустым и напиши ответ кратко.\n"
                     + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
                     + "- Отвечай на языке вопроса. Элементы интерфейса (меню, кнопки, время) пропускай.\n"
-                    + "Верни только JSON: {\"items\":[{\"q\":\"вопрос кратко\",\"answer\":\"ответ\",\"ids\":[3],"
+                    + "Отвечай максимально коротко, без пояснений.\n"
+                    + "Верни только JSON: {\"items\":[{\"answer\":\"б) Ньютон\",\"ids\":[3],"
                     + "\"confidence\":90}],\"note\":\"\"}. Если вопросов на экране нет, items пустой, "
-                    + "а в note коротко объясни почему.";
+                    + "а в note 3-5 слов почему.";
 
     private static final String SYS_SHOT =
             "Ты помощник для решения тестов. Тебе дают скриншот экрана телефона.\n"
@@ -63,9 +64,10 @@ public class SolverService extends AccessibilityService {
                     + "- Если вариантов нет, boxes оставь пустым и напиши ответ кратко.\n"
                     + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
                     + "- Отвечай на языке вопроса.\n"
-                    + "Верни только JSON: {\"items\":[{\"q\":\"вопрос кратко\",\"answer\":\"ответ\","
+                    + "Отвечай максимально коротко, без пояснений.\n"
+                    + "Верни только JSON: {\"items\":[{\"answer\":\"б) Ньютон\","
                     + "\"boxes\":[[500,100,540,900]],\"confidence\":90}],\"note\":\"\"}. Если вопросов нет, "
-                    + "items пустой, а в note коротко объясни почему.";
+                    + "items пустой, а в note 3-5 слов почему.";
 
     private static class Item {
         int id;
@@ -85,6 +87,37 @@ public class SolverService extends AccessibilityService {
     private TextView banner;
 
     private boolean busy = false;
+    private long startedAt = 0;
+
+    private TextView trash;
+    private boolean bubbleHidden = false;
+
+    private static final String ACTION_SHOW = "com.sentxl.testsolver.SHOW_BUBBLE";
+    private static final String CHANNEL = "bubble";
+    private static final int NOTIF_ID = 7;
+    private static SolverService instance;
+
+    private final android.content.BroadcastReceiver showReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, android.content.Intent i) {
+            showBubble();
+        }
+    };
+
+    /** Для кнопок в приложении: показать или скрыть плавающую кнопку. */
+    public static boolean setBubbleVisibleFromApp(boolean visible) {
+        SolverService s = instance;
+        if (s == null) return false;
+        s.main.post(() -> {
+            if (visible) s.showBubble();
+            else s.hideBubble();
+        });
+        return true;
+    }
+
+    public static boolean isRunning() {
+        return instance != null;
+    }
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -92,7 +125,15 @@ public class SolverService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+        instance = this;
+        android.content.IntentFilter f = new android.content.IntentFilter(ACTION_SHOW);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(showReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(showReceiver, f);
+        }
         createBubble();
+        GeminiClient.warmUp(Prefs.get(this).getString(Prefs.KEY, ""));
     }
 
     @Override
@@ -106,7 +147,14 @@ public class SolverService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        instance = null;
+        try {
+            unregisterReceiver(showReceiver);
+        } catch (Exception ignored) {
+        }
+        cancelNotification();
         clearOverlays();
+        removeTrash();
         if (bubble != null && bubble.isAttachedToWindow()) wm.removeView(bubble);
         super.onDestroy();
     }
@@ -179,6 +227,7 @@ public class SolverService extends AccessibilityService {
                     downY = e.getRawY();
                     moved = false;
                     longFired = false;
+                    GeminiClient.warmUp(Prefs.get(SolverService.this).getString(Prefs.KEY, ""));
                     main.postDelayed(longPress, 550);
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -192,21 +241,119 @@ public class SolverService extends AccessibilityService {
                         bubbleLp.x = Math.max(0, startX + (int) dx);
                         bubbleLp.y = Math.max(0, startY + (int) dy);
                         wm.updateViewLayout(bubble, bubbleLp);
+                        showTrash();
+                        setTrashActive(overTrash(e.getRawX(), e.getRawY()));
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     main.removeCallbacks(longPress);
                     if (moved) {
+                        boolean drop = overTrash(e.getRawX(), e.getRawY());
+                        removeTrash();
                         // Прилипает к левому краю
                         bubbleLp.x = 0;
-                        wm.updateViewLayout(bubble, bubbleLp);
+                        if (drop) {
+                            bubbleLp.y = startY;
+                            wm.updateViewLayout(bubble, bubbleLp);
+                            main.post(SolverService.this::hideBubble);
+                        } else {
+                            wm.updateViewLayout(bubble, bubbleLp);
+                        }
                     } else if (!longFired && e.getActionMasked() == MotionEvent.ACTION_UP) {
                         solve();
                     }
                     return true;
             }
             return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- hide / show
+
+    private void showTrash() {
+        if (trash != null && trash.isAttachedToWindow()) return;
+        trash = new TextView(this);
+        trash.setText("✕");
+        trash.setTextColor(Color.WHITE);
+        trash.setTextSize(22);
+        trash.setGravity(Gravity.CENTER);
+        setTrashActive(false);
+        int size = dp(64);
+        WindowManager.LayoutParams lp = overlayParams(size, size,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(70);
+        wm.addView(trash, lp);
+    }
+
+    private void setTrashActive(boolean active) {
+        if (trash == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(active ? 0xEEDC2626 : 0xCC1F2937);
+        bg.setStroke(dp(2), 0x88FFFFFF);
+        trash.setBackground(bg);
+        trash.setScaleX(active ? 1.15f : 1f);
+        trash.setScaleY(active ? 1.15f : 1f);
+    }
+
+    private boolean overTrash(float rawX, float rawY) {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float cx = dm.widthPixels / 2f;
+        float cy = dm.heightPixels - dp(70) - dp(32);
+        float dx = rawX - cx, dy = rawY - cy;
+        return Math.sqrt(dx * dx + dy * dy) < dp(80);
+    }
+
+    private void removeTrash() {
+        if (trash != null && trash.isAttachedToWindow()) wm.removeView(trash);
+        trash = null;
+    }
+
+    private void hideBubble() {
+        if (bubble == null || bubbleHidden) return;
+        clearOverlays();
+        if (bubble.isAttachedToWindow()) wm.removeView(bubble);
+        bubbleHidden = true;
+        postShowNotification();
+    }
+
+    private void showBubble() {
+        if (bubble == null) return;
+        if (!bubble.isAttachedToWindow()) wm.addView(bubble, bubbleLp);
+        bubbleHidden = false;
+        cancelNotification();
+    }
+
+    private void postShowNotification() {
+        try {
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(new android.app.NotificationChannel(
+                    CHANNEL, "Скрытая кнопка", android.app.NotificationManager.IMPORTANCE_LOW));
+            android.content.Intent i = new android.content.Intent(ACTION_SHOW).setPackage(getPackageName());
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 0, i,
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification n = new android.app.Notification.Builder(this, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_fg)
+                    .setContentTitle("Кнопка Test Solver скрыта")
+                    .setContentText("Нажми, чтобы вернуть")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(NOTIF_ID, n);
+        } catch (Exception ignored) {
+            // Нет разрешения на уведомления: кнопку можно вернуть из приложения.
+        }
+    }
+
+    private void cancelNotification() {
+        try {
+            ((android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTIF_ID);
+        } catch (Exception ignored) {
         }
     }
 
@@ -231,6 +378,7 @@ public class SolverService extends AccessibilityService {
         }
         String mode = p.getString(Prefs.MODE, "auto");
         setBusy(true);
+        startedAt = System.currentTimeMillis();
 
         List<Item> items = "shot".equals(mode) ? new ArrayList<>() : collectItems();
         int chars = 0;
@@ -361,7 +509,7 @@ public class SolverService extends AccessibilityService {
                 Rect r = new Rect();
                 n.getBoundsInScreen(r);
                 if (r.width() > 0 && r.height() > 0) {
-                    if (s.length() > 500) s = s.substring(0, 500) + "…";
+                    if (s.length() > 250) s = s.substring(0, 250) + "…";
                     if (seen.add(s + "|" + r.toShortString())) {
                         Item it = new Item();
                         it.text = s;
@@ -431,6 +579,9 @@ public class SolverService extends AccessibilityService {
                 String note = o.optString("note", "").trim();
                 text.append(note.isEmpty() ? "Вопрос на экране не найден" : note);
             }
+
+            double sec = (System.currentTimeMillis() - startedAt) / 1000.0;
+            text.append(String.format(java.util.Locale.US, "\n%.1f с", sec));
 
             boolean showHl = p.getBoolean(Prefs.HIGHLIGHT, true) && !rects.isEmpty();
             if (showHl) showHighlights(rects);

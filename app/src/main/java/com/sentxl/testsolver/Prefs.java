@@ -13,7 +13,7 @@ public final class Prefs {
     public static final String BOTTOM = "bottom";      // плашка снизу
     public static final String OPACITY = "opacity";    // прозрачность кнопки, %
 
-    public static final String DEFAULT_MODEL = "gemini-flash-latest";
+    public static final String DEFAULT_MODEL = "gemini-flash-lite-latest";
 
     private Prefs() {
     }

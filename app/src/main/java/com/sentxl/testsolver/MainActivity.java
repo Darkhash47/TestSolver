@@ -3,15 +3,15 @@ package com.sentxl.testsolver;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -23,14 +23,16 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+/** Простой экран настроек: без карточек и украшений, только нужное. */
 public class MainActivity extends Activity {
 
-    private static final int BG = 0xFF0F1115;
-    private static final int CARD = 0xFF181B22;
-    private static final int ACCENT = 0xFF2563EB;
-    private static final int TEXT = 0xFFF3F4F6;
-    private static final int MUTED = 0xFF9CA3AF;
+    private static final int BG = 0xFF121212;
+    private static final int LINE = 0xFF2A2A2A;
+    private static final int TEXT = 0xFFEDEDED;
+    private static final int MUTED = 0xFF8E8E8E;
+    private static final int ACCENT = 0xFF3B82F6;
 
     private EditText keyEt, modelEt;
     private RadioGroup modeRg;
@@ -45,120 +47,113 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
-        scroll.setFillViewport(true);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(28), dp(20), dp(28));
+        root.setPadding(dp(20), dp(24), dp(20), dp(32));
         scroll.addView(root);
         setContentView(scroll);
 
         SharedPreferences p = Prefs.get(this);
+        // Один раз переводим старую настройку на быструю модель.
+        if (!p.getBoolean("migrated_lite", false)) {
+            SharedPreferences.Editor ed = p.edit().putBoolean("migrated_lite", true);
+            if ("gemini-flash-latest".equals(p.getString(Prefs.MODEL, ""))) {
+                ed.putString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
+            }
+            ed.apply();
+        }
 
-        TextView title = text("Test Solver", 28, TEXT);
+        TextView title = text("Test Solver", 24, TEXT);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
-        TextView sub = text("Кнопка слева на экране: нажал и получил ответ на тест", 14, MUTED);
-        sub.setPadding(0, dp(4), 0, dp(18));
-        root.addView(sub);
 
-        // --- Статус службы
-        LinearLayout c0 = card();
+        // --- Кнопка
+        section("Кнопка");
         statusTv = text("", 15, TEXT);
-        c0.addView(statusTv);
-        c0.addView(button("Включить кнопку", true, v ->
+        root.addView(statusTv);
+        root.addView(button("Открыть спецвозможности", true, v ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        TextView hint = text("Открой «Специальные возможности», найди Test Solver и включи. "
-                + "Если переключатель серый (Android 13+): Настройки → Приложения → Test Solver → "
-                + "⋮ в углу → «Разрешить ограниченные настройки», потом снова включи.", 13, MUTED);
-        hint.setPadding(0, dp(10), 0, 0);
-        c0.addView(hint);
-        c0.addView(button("Открыть настройки приложения", false, v -> {
-            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName()));
-            startActivity(i);
-        }));
-        root.addView(c0);
+        LinearLayout row0 = row();
+        row0.addView(button("Показать", false, v -> toggleBubble(true)), weight());
+        row0.addView(gap());
+        row0.addView(button("Скрыть", false, v -> toggleBubble(false)), weight());
+        root.addView(row0);
+        root.addView(hint("Быстро скрыть: перетащи кнопку вниз на ✕. Вернуть: нажми на уведомление или «Показать» здесь."));
 
-        // --- Ключ и модель
-        LinearLayout c1 = card();
-        c1.addView(label("Ключ Gemini API"));
-        keyEt = input(p.getString(Prefs.KEY, ""), "AIza...");
+        // --- Ключ
+        section("Gemini");
+        keyEt = input(p.getString(Prefs.KEY, ""), "API ключ");
         keyEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        c1.addView(keyEt);
-        c1.addView(button("Получить бесплатный ключ", false, v ->
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://aistudio.google.com/apikey")))));
+        root.addView(keyEt);
+        root.addView(link("Получить ключ: aistudio.google.com/apikey",
+                "https://aistudio.google.com/apikey"));
 
-        c1.addView(label("Модель"));
         modelEt = input(p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL), Prefs.DEFAULT_MODEL);
-        c1.addView(modelEt);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        Button b1 = button("Flash", false, v -> modelEt.setText("gemini-flash-latest"));
-        Button b2 = button("Flash-Lite (быстрее)", false, v -> modelEt.setText("gemini-flash-lite-latest"));
-        row.addView(b1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View gap = new View(this);
-        row.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
-        row.addView(b2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        c1.addView(row);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(12);
+        root.addView(modelEt, mlp);
+        LinearLayout row = row();
+        row.addView(button("Lite (быстрее)", false, v -> modelEt.setText("gemini-flash-lite-latest")), weight());
+        row.addView(gap());
+        row.addView(button("Flash (точнее)", false, v -> modelEt.setText("gemini-flash-latest")), weight());
+        root.addView(row);
 
-        c1.addView(button("Проверить ключ и скорость", true, v -> testKey()));
-        testTv = text("", 13, MUTED);
-        testTv.setPadding(0, dp(6), 0, 0);
-        c1.addView(testTv);
-        root.addView(c1);
+        root.addView(button("Проверить ключ", true, v -> testKey()));
+        testTv = hint("");
+        root.addView(testTv);
 
         // --- Режим
-        LinearLayout c2 = card();
-        c2.addView(label("Как читать вопрос"));
+        section("Режим");
         modeRg = new RadioGroup(this);
-        modeRg.addView(radio(1, "Авто: текст, а если его нет, скриншот"));
-        modeRg.addView(radio(2, "Только текст (быстрее всего)"));
-        modeRg.addView(radio(3, "Только скриншот (для картинок, Android 11+)"));
+        modeRg.addView(radio(1, "Авто (текст, если нет, скриншот)"));
+        modeRg.addView(radio(2, "Только текст, быстрее всего"));
+        modeRg.addView(radio(3, "Только скриншот, Android 11+"));
         String mode = p.getString(Prefs.MODE, "auto");
         modeRg.check("text".equals(mode) ? 2 : "shot".equals(mode) ? 3 : 1);
-        c2.addView(modeRg);
+        root.addView(modeRg);
 
-        quickCb = check("Быстрый режим (без размышлений модели)", p.getBoolean(Prefs.QUICK, true));
+        quickCb = check("Быстрый ответ (без размышлений модели)", p.getBoolean(Prefs.QUICK, true));
         hlCb = check("Обводить правильный вариант", p.getBoolean(Prefs.HIGHLIGHT, true));
         bannerCb = check("Показывать ответ текстом", p.getBoolean(Prefs.BANNER, true));
-        bottomCb = check("Плашка с ответом снизу экрана", p.getBoolean(Prefs.BOTTOM, false));
-        c2.addView(quickCb);
-        c2.addView(hlCb);
-        c2.addView(bannerCb);
-        c2.addView(bottomCb);
+        bottomCb = check("Ответ внизу экрана", p.getBoolean(Prefs.BOTTOM, false));
+        root.addView(quickCb);
+        root.addView(hlCb);
+        root.addView(bannerCb);
+        root.addView(bottomCb);
 
-        c2.addView(label("Прозрачность кнопки"));
+        section("Прозрачность кнопки");
         opacitySb = new SeekBar(this);
         opacitySb.setMax(85);
         opacitySb.setProgress(p.getInt(Prefs.OPACITY, 75) - 15);
         opacitySb.setProgressTintList(ColorStateList.valueOf(ACCENT));
         opacitySb.setThumbTintList(ColorStateList.valueOf(ACCENT));
-        c2.addView(opacitySb);
-        TextView opHint = text("Прозрачность применится после перезапуска кнопки.", 12, MUTED);
-        c2.addView(opHint);
-        root.addView(c2);
+        root.addView(opacitySb);
+        root.addView(hint("Применится после перезапуска кнопки в спецвозможностях."));
 
         root.addView(button("Сохранить", true, v -> {
             save();
-            testTv.setText("Сохранено");
+            Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
         }));
 
-        // --- Как пользоваться
-        LinearLayout c3 = card();
-        c3.addView(label("Как пользоваться"));
-        c3.addView(text("1. Открой тест.\n"
-                + "2. Нажми синюю кнопку слева. Пока думает, она жёлтая.\n"
-                + "3. Правильный вариант обводится зелёной рамкой, сверху плашка с ответом.\n"
-                + "4. Тап по плашке или долгое нажатие на кнопку убирает подсказки.\n"
-                + "5. Кнопку можно перетаскивать.", 14, TEXT));
-        root.addView(c3);
+        // --- Помощь
+        section("Если не работает");
+        root.addView(text(
+                "Серый переключатель: Настройки → Приложения → Test Solver → ⋮ → Разрешить ограниченные настройки.\n\n"
+                        + "Ошибка 503: модель перегружена, приложение само попробует другую. Можно выбрать Lite.\n\n"
+                        + "Ошибка 429: лимит бесплатного ключа, подожди минуту.\n\n"
+                        + "Timeout: выключи VPN и частный DNS, разреши приложению фоновые данные и батарею без ограничений.",
+                13, MUTED));
 
-        TextView credit = text("Sen_txl (Darkhash47)", 12, MUTED);
-        credit.setGravity(Gravity.CENTER);
-        credit.setPadding(0, dp(18), 0, 0);
+        TextView credit = hint("Sen_txl (Darkhash47)");
+        credit.setPadding(0, dp(28), 0, 0);
         root.addView(credit);
     }
 
@@ -166,8 +161,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         boolean on = isServiceOn();
-        statusTv.setText(on ? "● Кнопка включена" : "○ Кнопка выключена");
-        statusTv.setTextColor(on ? 0xFF22C55E : 0xFFF87171);
+        statusTv.setText(on ? "Включена" : "Выключена. Включи Test Solver в спецвозможностях.");
+        statusTv.setTextColor(on ? 0xFF4ADE80 : 0xFFF87171);
     }
 
     @Override
@@ -176,12 +171,20 @@ public class MainActivity extends Activity {
         save();
     }
 
+    private void toggleBubble(boolean show) {
+        if (!SolverService.setBubbleVisibleFromApp(show)) {
+            Toast.makeText(this, "Сначала включи Test Solver в спецвозможностях", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, show ? "Кнопка показана" : "Кнопка скрыта", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void save() {
         int id = modeRg.getCheckedRadioButtonId();
+        String model = modelEt.getText().toString().trim();
         Prefs.get(this).edit()
                 .putString(Prefs.KEY, keyEt.getText().toString().trim())
-                .putString(Prefs.MODEL, modelEt.getText().toString().trim().isEmpty()
-                        ? Prefs.DEFAULT_MODEL : modelEt.getText().toString().trim())
+                .putString(Prefs.MODEL, model.isEmpty() ? Prefs.DEFAULT_MODEL : model)
                 .putString(Prefs.MODE, id == 2 ? "text" : id == 3 ? "shot" : "auto")
                 .putBoolean(Prefs.QUICK, quickCb.isChecked())
                 .putBoolean(Prefs.HIGHLIGHT, hlCb.isChecked())
@@ -239,26 +242,46 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private TextView label(String s) {
+    private TextView hint(String s) {
         TextView t = text(s, 13, MUTED);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(10), 0, dp(6));
+        t.setPadding(0, dp(8), 0, 0);
         return t;
     }
 
-    private LinearLayout card() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(16), dp(14), dp(16), dp(16));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(CARD);
-        bg.setCornerRadius(dp(16));
-        l.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(14);
-        l.setLayoutParams(lp);
-        return l;
+    private void section(String s) {
+        View line = new View(this);
+        line.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        lp.topMargin = dp(22);
+        root.addView(line, lp);
+        TextView t = text(s.toUpperCase(), 12, MUTED);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLetterSpacing(0.06f);
+        t.setPadding(0, dp(14), 0, dp(8));
+        root.addView(t);
+    }
+
+    private TextView link(String s, String url) {
+        TextView t = text(s, 13, ACCENT);
+        t.setPadding(0, dp(8), 0, 0);
+        t.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+        return t;
+    }
+
+    private LinearLayout row() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        return r;
+    }
+
+    private LinearLayout.LayoutParams weight() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    private View gap() {
+        View g = new View(this);
+        g.setLayoutParams(new LinearLayout.LayoutParams(dp(8), 1));
+        return g;
     }
 
     private EditText input(String value, String hint) {
@@ -267,13 +290,13 @@ public class MainActivity extends Activity {
         e.setHint(hint);
         e.setSingleLine(true);
         e.setTextColor(TEXT);
-        e.setHintTextColor(0xFF6B7280);
+        e.setHintTextColor(0xFF5E5E5E);
         e.setTextSize(15);
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF0F1115);
-        bg.setCornerRadius(dp(10));
-        bg.setStroke(dp(1), 0xFF2A2F3A);
+        bg.setColor(0xFF1B1B1B);
+        bg.setCornerRadius(dp(6));
+        bg.setStroke(dp(1), LINE);
         e.setBackground(bg);
         return e;
     }
@@ -283,15 +306,20 @@ public class MainActivity extends Activity {
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(14);
-        b.setTextColor(primary ? Color.WHITE : TEXT);
+        b.setTextColor(primary ? 0xFFFFFFFF : TEXT);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(primary ? ACCENT : 0xFF232733);
-        bg.setCornerRadius(dp(12));
+        bg.setCornerRadius(dp(6));
+        if (primary) {
+            bg.setColor(ACCENT);
+        } else {
+            bg.setColor(0x00000000);
+            bg.setStroke(dp(1), 0xFF3A3A3A);
+        }
         b.setBackground(bg);
         b.setStateListAnimator(null);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         lp.topMargin = dp(10);
         b.setLayoutParams(lp);
         return b;
