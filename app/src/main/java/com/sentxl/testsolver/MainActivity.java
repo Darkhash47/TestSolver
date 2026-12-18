@@ -135,8 +135,22 @@ public class MainActivity extends Activity {
         opacitySb.setProgress(p.getInt(Prefs.OPACITY, 75) - 15);
         opacitySb.setProgressTintList(ColorStateList.valueOf(ACCENT));
         opacitySb.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        opacitySb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int v, boolean fromUser) {
+                if (fromUser) Prefs.get(MainActivity.this).edit().putInt(Prefs.OPACITY, v + 15).apply();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+            }
+        });
         root.addView(opacitySb);
-        root.addView(hint("Применится после перезапуска кнопки в спецвозможностях."));
+        root.addView(hint("Меняется сразу, кнопку видно поверх этого экрана."));
 
         root.addView(button("Сохранить", true, v -> {
             save();

@@ -47,7 +47,9 @@ public class SolverService extends AccessibilityService {
                     + "в формате `id: текст`. Пометка [вариант] значит, что элемент это переключатель или чекбокс.\n"
                     + "Задача: найти на экране вопросы теста и определить правильные ответы.\n"
                     + "- Если у вопроса есть варианты ответа, в ids укажи номера элементов с правильным вариантом "
-                    + "(сам текст варианта, а не вопрос). Если правильных несколько, укажи все.\n"
+                    + "(сам текст варианта, а не вопрос).\n"
+                    + "- ВАЖНО: обычно правильный ответ ровно ОДИН. Несколько ids давай только если это чекбоксы "
+                    + "или в вопросе прямо сказано выбрать несколько. Подумай, какой вариант точнее всего, и выбери его.\n"
                     + "- Если вариантов нет (открытый вопрос), ids оставь пустым и напиши ответ кратко.\n"
                     + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
                     + "- Отвечай на языке вопроса. Элементы интерфейса (меню, кнопки, время) пропускай.\n"
@@ -61,6 +63,8 @@ public class SolverService extends AccessibilityService {
                     + "Задача: найти на скриншоте вопросы теста и определить правильные ответы.\n"
                     + "- Если у вопроса есть варианты ответа, для каждого правильного варианта верни box: рамку "
                     + "[ymin, xmin, ymax, xmax] в координатах 0-1000 относительно скриншота, охватывающую текст варианта.\n"
+                    + "- ВАЖНО: обычно правильный ответ ровно ОДИН. Несколько рамок только если это чекбоксы "
+                    + "или в вопросе прямо сказано выбрать несколько.\n"
                     + "- Если вариантов нет, boxes оставь пустым и напиши ответ кратко.\n"
                     + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
                     + "- Отвечай на языке вопроса.\n"
@@ -76,6 +80,16 @@ public class SolverService extends AccessibilityService {
         boolean option;
     }
 
+    /** Переключатель или чекбокс на экране (часто без своего текста, подпись лежит рядом). */
+    private static class Check {
+        Rect rect;
+        int kind; // 1 = radio (один ответ), 2 = checkbox (несколько), 0 = неизвестно
+    }
+
+    private final List<Check> checks = new ArrayList<>();
+    /** 1 = на экране только radio, 2 = есть чекбоксы, 0 = непонятно. */
+    private int answerType = 0;
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private WindowManager wm;
 
@@ -90,6 +104,13 @@ public class SolverService extends AccessibilityService {
     private long startedAt = 0;
 
     private TextView trash;
+
+    /** Прозрачность и другие настройки применяются сразу, без перезапуска службы. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (sp, k) -> {
+        if (Prefs.OPACITY.equals(k) && bubble != null) {
+            main.post(() -> bubble.setAlpha(Math.max(15, Math.min(100, sp.getInt(Prefs.OPACITY, 75))) / 100f));
+        }
+    };
     private boolean bubbleHidden = false;
 
     private static final String ACTION_SHOW = "com.sentxl.testsolver.SHOW_BUBBLE";
@@ -133,6 +154,7 @@ public class SolverService extends AccessibilityService {
             registerReceiver(showReceiver, f);
         }
         createBubble();
+        Prefs.get(this).registerOnSharedPreferenceChangeListener(prefListener);
         GeminiClient.warmUp(Prefs.get(this).getString(Prefs.KEY, ""));
     }
 
@@ -148,6 +170,7 @@ public class SolverService extends AccessibilityService {
     @Override
     public void onDestroy() {
         instance = null;
+        Prefs.get(this).unregisterOnSharedPreferenceChangeListener(prefListener);
         try {
             unregisterReceiver(showReceiver);
         } catch (Exception ignored) {
@@ -399,7 +422,11 @@ public class SolverService extends AccessibilityService {
     private void solveText(SharedPreferences p, String key, List<Item> items) {
         final String model = p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
         final boolean quick = p.getBoolean(Prefs.QUICK, true);
-        StringBuilder sb = new StringBuilder("Элементы экрана:\n");
+        StringBuilder sb = new StringBuilder();
+        if (answerType == 1) sb.append("Тип ответа: переключатели (radio), правильный ответ ровно ОДИН.\n");
+        else if (answerType == 2) sb.append("Тип ответа: чекбоксы, правильных может быть несколько.\n");
+        else sb.append("Если в вопросе не сказано выбрать несколько, выбери ровно один вариант.\n");
+        sb.append("Элементы экрана:\n");
         for (Item it : items) {
             sb.append(it.id);
             if (it.option) sb.append(" [вариант]");
@@ -488,7 +515,20 @@ public class SolverService extends AccessibilityService {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r != null) roots.add(r);
         }
+        checks.clear();
         for (AccessibilityNodeInfo r : roots) walk(r, out, seen, 0, false);
+
+        // Подписи вариантов часто лежат рядом с кружком, а не внутри него: связываем по строке.
+        boolean radio = false, box = false;
+        for (Check c : checks) {
+            if (c.kind == 1) radio = true;
+            if (c.kind == 2) box = true;
+            int cy = c.rect.centerY();
+            for (Item it : out) {
+                if (cy >= it.rect.top && cy <= it.rect.bottom && it.rect.height() < dp(160)) it.option = true;
+            }
+        }
+        answerType = box ? 2 : radio ? 1 : 0;
 
         Collections.sort(out, (a, b) -> a.rect.top != b.rect.top
                 ? Integer.compare(a.rect.top, b.rect.top)
@@ -501,6 +541,15 @@ public class SolverService extends AccessibilityService {
                       boolean parentCheckable) {
         if (n == null || depth > 80 || out.size() >= MAX_ITEMS) return;
         boolean checkable = n.isCheckable();
+        if (checkable && n.isVisibleToUser()) {
+            Check c = new Check();
+            c.rect = new Rect();
+            n.getBoundsInScreen(c.rect);
+            String cls = String.valueOf(n.getClassName());
+            c.kind = cls.contains("Radio") ? 1
+                    : (cls.contains("CheckBox") || cls.contains("Switch") || cls.contains("Toggle")) ? 2 : 0;
+            if (c.rect.width() > 0 && c.rect.height() > 0) checks.add(c);
+        }
         CharSequence t = n.getText();
         if (t == null || t.toString().trim().isEmpty()) t = n.getContentDescription();
         if (t != null && n.isVisibleToUser()) {
@@ -548,7 +597,8 @@ public class SolverService extends AccessibilityService {
 
                     JSONArray ids = it.optJSONArray("ids");
                     if (ids != null && items != null) {
-                        for (int k = 0; k < ids.length(); k++) {
+                        int maxIds = answerType == 1 ? 1 : ids.length();
+                        for (int k = 0; k < Math.min(ids.length(), maxIds); k++) {
                             int id = ids.optInt(k, -1);
                             if (id >= 0 && id < items.size()) {
                                 Rect r = new Rect(items.get(id).rect);
