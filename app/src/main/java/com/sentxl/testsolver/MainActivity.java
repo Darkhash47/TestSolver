@@ -275,12 +275,14 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams weight() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        lp.topMargin = dp(10);
+        return lp;
     }
 
     private View gap() {
         View g = new View(this);
-        g.setLayoutParams(new LinearLayout.LayoutParams(dp(8), 1));
+        g.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
         return g;
     }
 

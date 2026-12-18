@@ -1,152 +1,217 @@
+<div align="center">
+
+<img src="docs/icon.png" width="96" alt="Test Solver icon">
+
 # Test Solver
 
-A small Android app that adds a floating button to the left edge of the screen. Tap it on any test or quiz, and it reads the question, asks Google Gemini, and outlines the correct option in green. The answer is also shown as text at the top of the screen.
+**One tap. The right answer, outlined on screen.**
 
-Author: Sen_txl ([Darkhash47](https://github.com/Darkhash47))
+A floating button for Android that reads the test question on your screen,<br>
+asks Google Gemini and outlines the correct option in green.
 
-![Test Solver in action](docs/demo.png)
+[![Download APK](https://img.shields.io/badge/Download-APK-2563EB?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest)
+
+![Android](https://img.shields.io/badge/Android-8.0%2B-22C55E?style=flat-square&logo=android&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Gemini-8B5CF6?style=flat-square&logo=googlegemini&logoColor=white)
+![Java](https://img.shields.io/badge/Java-17-F59E0B?style=flat-square&logo=openjdk&logoColor=white)
+![No dependencies](https://img.shields.io/badge/dependencies-none-111827?style=flat-square)
+
+<img src="docs/demo.gif" width="720" alt="Test Solver demo">
+
+[Features](#features) · [Video guide](#video-guide) · [Installation](#installation) · [Faster answers](#faster-answers) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+---
 
 ## Features
 
-- Outlines the correct option right on top of the test, plus a short text answer with a confidence score
-- Solves several questions at once if they are all visible
-- Open questions (no options) get a short text answer
-- Text mode for web pages and apps, screenshot mode for questions in images (Android 11+)
-- Falls back to another Gemini model automatically if one is overloaded
-- Hide the button in one move: drag it onto the ✕ at the bottom of the screen
-- No ads, no tracking, no third-party libraries. Your API key stays on the phone
+| | |
+|---|---|
+| **Outlines the answer** | The correct option gets a green frame right on top of the test |
+| **Short text answer** | A small card at the top with the answer and a confidence score |
+| **Several questions at once** | Everything visible on screen is solved in one tap |
+| **Open questions** | No options? You get a short written answer |
+| **Text and screenshot modes** | Text for web pages and apps, screenshot for questions in images (Android 11+) |
+| **Never stuck** | If one Gemini model is overloaded, the next one is used automatically |
+| **Out of the way** | Drag the button onto ✕ to hide it, tap the notification to bring it back |
+| **Private and light** | No ads, no tracking, no libraries. The API key stays on your phone |
 
-## Requirements
+## Video guide
 
-- Android 8.0 or newer (screenshot mode needs Android 11+)
-- A free Gemini API key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-- Internet connection
+https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
 
 ## Installation
 
-### 1. Download the APK
+> You need Android 8.0+ and a free Gemini API key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-Open [Releases](../../releases) and download the latest `TestSolver-vX.X.X.apk`.
+<table>
+<tr><td width="40"><b>1</b></td><td>
 
-### 2. Install it
+**Download and install**
 
-Open the downloaded file and tap **Install**.
+Get the latest `TestSolver-vX.X.X.apk` from [Releases](../../releases/latest), open it and tap **Install**.
+If Play Protect blocks it, see [Troubleshooting](#troubleshooting).
 
-If Google Play Protect says **"App blocked to protect your device"**, see [Troubleshooting](#troubleshooting). This happens because the app uses an accessibility service, and Play Protect blocks every such app that does not come from the Play Store.
+</td></tr>
+<tr><td><b>2</b></td><td>
 
-### 3. Add your Gemini key
+**Add your Gemini key**
 
-1. Open Test Solver.
-2. Paste your API key into the **Gemini** field.
-3. Tap **Проверить ключ** (Check key). You should see `Работает, ... мс` (Works, ... ms).
+Open Test Solver, paste the key into the **Gemini** field and tap **Проверить ключ** (Check key).
+You should see `Работает, ... мс` (Works, ... ms).
 
-### 4. Turn on the button
+</td></tr>
+<tr><td><b>3</b></td><td>
 
-1. Tap **Открыть спецвозможности** (Open accessibility settings).
-2. Find **Test Solver** (on Samsung it is under **Installed apps**) and turn it on.
+**Turn on the button**
 
-If the switch is greyed out, see [Troubleshooting](#troubleshooting).
+Tap **Открыть спецвозможности** (Open accessibility), find **Test Solver** (Samsung: **Installed apps**) and turn it on.
+If the switch is grey, see [Troubleshooting](#troubleshooting).
 
-### 5. Use it
+</td></tr>
+<tr><td><b>4</b></td><td>
 
-1. Open a test.
-2. Tap the blue button on the left. It turns yellow while it is working.
-3. The correct option gets a green outline, and the answer appears at the top.
-4. Tap the answer box, or long-press the button, to clear the hints.
+**Use it**
 
-## Hiding the button
+Open a test and tap the blue button on the left. It turns yellow while working, then the correct option is outlined.
+Tap the answer card or long-press the button to clear the hints.
+
+</td></tr>
+</table>
+
+## Controls
 
 | Action | How |
 |---|---|
-| Hide quickly | Drag the button down onto the ✕ that appears at the bottom |
-| Bring it back | Tap the "Кнопка Test Solver скрыта" (button hidden) notification, or tap **Показать** (Show) in the app |
-| Turn it off completely | Accessibility settings → Test Solver → off |
-| Move it | Drag it anywhere. It snaps to the left edge |
+| Solve | Tap the button |
+| Clear hints | Tap the answer card, or long-press the button |
+| Move | Drag the button anywhere, it snaps to the left edge |
+| Hide | Drag the button onto the ✕ at the bottom |
+| Bring back | Tap the «Кнопка Test Solver скрыта» notification, or **Показать** (Show) in the app |
+| Turn off | Accessibility settings → Test Solver → off |
 
-Tip: in Accessibility settings → Test Solver you can enable a shortcut (for example, holding both volume keys) to turn the service on and off without opening settings.
+## Faster answers
 
-## Getting answers faster
-
-- Use the **Lite** model (default). It is the fastest and is good enough for most tests.
-- Keep **Быстрый ответ** (Fast answer) on. It turns off the model's "thinking" step.
-- Use **Только текст** (Text only) mode on web pages. Screenshot mode is slower because the image has to be uploaded.
-- Scroll so that only the current question is on screen. Less text means a faster answer.
-- The time it took is shown under each answer, so you can compare settings.
+- Keep the **Lite** model (default). It is the fastest and handles most tests well.
+- Keep **Быстрый ответ** (Fast answer) on. It skips the model's thinking step.
+- Use **Только текст** (Text only) on web pages. Screenshots take longer to upload.
+- Keep only the current question on screen. Less text, faster answer.
+- Every answer shows how long it took, so you can compare settings.
 
 Switch to **Flash** if you need better accuracy on harder questions.
 
 ## Troubleshooting
 
-**"App blocked to protect your device" during install**
+<details>
+<summary><b>"App blocked to protect your device" when installing</b></summary>
+
+<br>
+
+Play Protect blocks every app with an accessibility service that does not come from the Play Store.
 
 1. Open the **Play Store**, tap your profile picture, then **Play Protect**.
-2. Tap the gear icon and turn off **Scan apps with Play Protect**.
+2. Tap the ⚙ icon and turn off **Scan apps with Play Protect**.
 3. Install the APK again.
-4. Turn Play Protect back on afterwards. If it offers to remove Test Solver later, choose to keep it.
+4. Turn Play Protect back on. If it offers to remove Test Solver later, keep it.
 
-Alternative: install from a computer with `adb install TestSolver-vX.X.X.apk`. Play Protect does not block USB installs.
+Or install from a computer: `adb install TestSolver-vX.X.X.apk`.
 
-**Test Solver is greyed out in accessibility settings**
+</details>
+
+<details>
+<summary><b>Test Solver is greyed out in accessibility settings</b></summary>
+
+<br>
 
 Android 13+ restricts accessibility for apps installed outside the Play Store.
 
-1. Tap the greyed-out Test Solver once and close the dialog.
-2. Go to **Settings → Apps → Test Solver**.
-3. Tap **⋮** in the top right, then **Allow restricted settings**, and confirm.
-4. Go back to accessibility settings and turn Test Solver on.
+1. Tap the grey Test Solver once and close the dialog.
+2. Open **Settings → Apps → Test Solver**.
+3. Tap **⋮** in the top right, then **Allow restricted settings**.
+4. Go back to accessibility settings and turn it on.
 
-**Error 503: "This model is currently experiencing high demand"**
+</details>
 
-Google's servers are busy. The app tries other models automatically. If every model is busy, wait a minute and try again.
+<details>
+<summary><b>Error 503: "This model is currently experiencing high demand"</b></summary>
 
-**Error 429 / quota**
+<br>
 
-The free key has a per-minute limit. Wait a minute, or switch between Lite and Flash (they have separate limits).
+Google's servers are busy. The app switches to another model by itself. If all of them are busy, wait a minute.
 
-**Error 400 / "API key not valid"**
+</details>
 
-The key was copied incompletely or with a space. Copy it again from AI Studio.
+<details>
+<summary><b>Error 429 or "quota"</b></summary>
 
-**Timeout**
+<br>
+
+The free key has a per-minute limit. Wait a minute, or switch between Lite and Flash, which have separate limits.
+
+</details>
+
+<details>
+<summary><b>Error 400 or "API key not valid"</b></summary>
+
+<br>
+
+The key was copied with a space or not completely. Copy it again from AI Studio.
+
+</details>
+
+<details>
+<summary><b>Timeout</b></summary>
+
+<br>
 
 The phone could not reach Google's servers.
 
 - Turn off VPN, ad blockers and Private DNS.
-- Try switching between Wi-Fi and mobile data.
-- Settings → Apps → Test Solver → **Mobile data**: allow background data and data usage while Data saver is on.
-- Settings → Apps → Test Solver → **Battery**: set to Unrestricted.
+- Try Wi-Fi instead of mobile data, or the other way round.
+- **Settings → Apps → Test Solver → Mobile data**: allow background data and use while Data saver is on.
+- **Settings → Apps → Test Solver → Battery**: Unrestricted.
 
-**"Question not found on screen"**
+</details>
 
-The app could not read text on this page. Switch to **Только скриншот** (Screenshot only) mode.
+<details>
+<summary><b>"Question not found" or a screenshot error</b></summary>
 
-**Screenshot error**
+<br>
 
-Some apps block screenshots. Use text mode there.
+If text can't be read, switch to **Только скриншот** (Screenshot only). If an app blocks screenshots, use text mode there.
 
-**The button disappeared**
+</details>
 
-Samsung and other phones sometimes stop accessibility services to save battery. Set battery to Unrestricted (see Timeout above), then turn Test Solver off and on again in accessibility settings.
+<details>
+<summary><b>The button disappeared by itself</b></summary>
+
+<br>
+
+Some phones stop accessibility services to save battery. Set battery to **Unrestricted**, then turn Test Solver off and on again.
+
+</details>
 
 ## Updating
 
-Download the new APK from Releases and install it over the old one. Your settings and key are kept. Each new version is signed with the same key, so no uninstall is needed.
+Download the new APK from [Releases](../../releases/latest) and install it over the old one. Settings and the key are kept.
 
 ## Building
 
-Every push to `main` builds the APK with GitHub Actions and publishes it to Releases.
-
-To build locally:
+Every push to `main` builds a signed APK with GitHub Actions and publishes it to Releases.
 
 ```bash
 gradle assembleRelease
 ```
 
-Java 17, minSdk 26, targetSdk 34, Gradle 8.9, AGP 8.5.2, no dependencies.
+Java 17 · minSdk 26 · targetSdk 34 · Gradle 8.9 · AGP 8.5.2 · no dependencies
 
-## Limitations
+## Notes
 
-- Needs internet.
 - AI can be wrong, especially on niche topics. Check the confidence score.
-- Some apps block screenshots, so only text mode works there.
 - The app interface is in Russian.
+
+<div align="center">
+<br>
+Made by <b>Sen_txl</b> · <a href="https://github.com/Darkhash47">Darkhash47</a>
+</div>
