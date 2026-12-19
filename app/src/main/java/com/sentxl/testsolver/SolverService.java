@@ -140,6 +140,7 @@ public class SolverService extends AccessibilityService {
 
     /** Прозрачность и другие настройки применяются сразу, без перезапуска службы. */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (sp, k) -> {
+        if (Prefs.LANG.equals(k)) I18n.init(this);
         if (Prefs.OPACITY.equals(k) && bubble != null) {
             main.post(() -> bubble.setAlpha(Math.max(15, Math.min(100, sp.getInt(Prefs.OPACITY, 75))) / 100f));
         }
@@ -178,6 +179,7 @@ public class SolverService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        I18n.init(this);
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         instance = this;
         android.content.IntentFilter f = new android.content.IntentFilter(ACTION_SHOW);
@@ -491,14 +493,14 @@ public class SolverService extends AccessibilityService {
             android.app.NotificationManager nm =
                     (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             nm.createNotificationChannel(new android.app.NotificationChannel(
-                    CHANNEL, "Скрытая кнопка", android.app.NotificationManager.IMPORTANCE_LOW));
+                    CHANNEL, I18n.t("notif_channel"), android.app.NotificationManager.IMPORTANCE_LOW));
             android.content.Intent i = new android.content.Intent(ACTION_SHOW).setPackage(getPackageName());
             android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 0, i,
                     android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
             android.app.Notification n = new android.app.Notification.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.ic_fg)
-                    .setContentTitle("Кнопка Test Solver скрыта")
-                    .setContentText("Нажми, чтобы вернуть")
+                    .setContentTitle(I18n.t("notif_title"))
+                    .setContentText(I18n.t("notif_text"))
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                     .build();
@@ -535,7 +537,7 @@ public class SolverService extends AccessibilityService {
         SharedPreferences p = Prefs.get(this);
         String key = p.getString(Prefs.KEY, "").trim();
         if (key.isEmpty()) {
-            showBanner("Укажи ключ Gemini в приложении Test Solver", true);
+            showBanner(I18n.t("need_key"), true);
             return;
         }
         String mode = p.getString(Prefs.MODE, "auto");
@@ -551,7 +553,7 @@ public class SolverService extends AccessibilityService {
             if (Build.VERSION.SDK_INT >= 30) {
                 solveScreenshot(p, key);
             } else {
-                fail("На экране нет текста, а режим скриншота работает только на Android 11+");
+                fail(I18n.t("no_text_shot"));
             }
             return;
         }
@@ -607,7 +609,7 @@ public class SolverService extends AccessibilityService {
                         Bitmap hw = Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
                         if (hw == null) {
                             hb.close();
-                            fail("Не удалось прочитать скриншот");
+                            fail(I18n.t("shot_read_fail"));
                             return;
                         }
                         Bitmap sw = hw.copy(Bitmap.Config.ARGB_8888, false);
@@ -629,7 +631,7 @@ public class SolverService extends AccessibilityService {
                     @Override
                     public void onFailure(int errorCode) {
                         bubble.setVisibility(View.VISIBLE);
-                        fail("Скриншот запрещён этим приложением или системой (код " + errorCode + ")");
+                        fail(I18n.f("shot_blocked", errorCode));
                     }
                 }), 180);
     }
@@ -808,13 +810,17 @@ public class SolverService extends AccessibilityService {
             }
             if (text.length() == 0) {
                 String note = o.optString("note", "").trim();
-                text.append(note.isEmpty() ? "Вопрос на экране не найден" : note);
+                text.append(note.isEmpty() ? I18n.t("not_found") : note);
             }
             lastSolveSucceeded = arr != null && arr.length() > 0;
 
             double sec = (System.currentTimeMillis() - startedAt) / 1000.0;
-            text.append('\n').append(fromCache ? "из памяти" : String.format(java.util.Locale.US, "%.1f с", sec));
-            if (accurateRun) text.append(" · точный режим");
+            text.append('\n').append(fromCache ? I18n.t("from_cache") : I18n.f("sec", sec));
+            if (accurateRun) text.append(I18n.t("accurate_tag"));
+            if (!fromCache && lastSolveSucceeded) {
+                p.edit().putInt(Prefs.STAT_COUNT, p.getInt(Prefs.STAT_COUNT, 0) + 1)
+                        .putLong(Prefs.STAT_MS, p.getLong(Prefs.STAT_MS, 0) + (long) (sec * 1000)).apply();
+            }
 
             boolean showHl = p.getBoolean(Prefs.HIGHLIGHT, true) && !marks.isEmpty();
             if (showHl) showHighlights();
@@ -828,7 +834,7 @@ public class SolverService extends AccessibilityService {
     private void fail(String msg) {
         setBusy(false);
         lastSolveSucceeded = false;
-        showBanner("Ошибка: " + (msg == null ? "неизвестно" : msg), true);
+        showBanner(I18n.t("error") + (msg == null ? I18n.t("unknown") : msg), true);
     }
 
     // ---------------------------------------------------------------- overlays
@@ -851,7 +857,7 @@ public class SolverService extends AccessibilityService {
     private void showBanner(String text, boolean error) {
         if (banner != null && banner.isAttachedToWindow()) wm.removeView(banner);
         banner = new TextView(this);
-        banner.setText(text + "\n(нажми, чтобы закрыть)");
+        banner.setText(text + "\n" + I18n.t("tap_close"));
         banner.setTextColor(Color.WHITE);
         banner.setTextSize(14);
         banner.setMaxLines(12);

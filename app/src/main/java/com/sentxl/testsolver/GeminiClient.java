@@ -89,15 +89,15 @@ public final class GeminiClient {
                 throw e;
             } catch (java.net.SocketTimeoutException e) {
                 if (1 > bestRank) {
-                    best = new Exception("сервер Google долго не отвечает");
+                    best = new Exception(I18n.t("slow"));
                     bestRank = 1;
                 }
             }
         }
-        if (bestRank == 3) throw new Exception("Модели Gemini сейчас перегружены, попробуй через минуту");
-        if (bestRank == 2) throw new Exception("Лимит бесплатного ключа исчерпан, подожди минуту");
-        if (bestRank == 0) throw new Exception("Не нашёл доступную модель. Нажми «Lite» в приложении или проверь ключ");
-        throw best != null ? best : new Exception("Нет доступной модели");
+        if (bestRank == 3) throw new Exception(I18n.t("overloaded"));
+        if (bestRank == 2) throw new Exception(I18n.t("quota"));
+        if (bestRank == 0) throw new Exception(I18n.t("no_model"));
+        throw best != null ? best : new Exception(I18n.t("no_model_short"));
     }
 
     private static void addModel(List<String> list, String m) {
@@ -265,10 +265,10 @@ public final class GeminiClient {
         if (cands == null || cands.length() == 0) {
             JSONObject fb = r.optJSONObject("promptFeedback");
             String reason = fb != null ? fb.optString("blockReason", "") : "";
-            throw new Exception("Пустой ответ модели " + reason);
+            throw new Exception(I18n.t("empty") + reason);
         }
         JSONObject cont = cands.getJSONObject(0).optJSONObject("content");
-        if (cont == null) throw new Exception("Модель не дала ответ");
+        if (cont == null) throw new Exception(I18n.t("no_answer"));
         JSONArray ps = cont.optJSONArray("parts");
         StringBuilder sb = new StringBuilder();
         if (ps != null) {
@@ -294,7 +294,7 @@ public final class GeminiClient {
     public static JSONObject extractJson(String text) throws Exception {
         int a = text.indexOf('{');
         int b = text.lastIndexOf('}');
-        if (a < 0 || b <= a) throw new Exception("Неожиданный ответ: " + shorten(text));
+        if (a < 0 || b <= a) throw new Exception(I18n.t("unexpected") + shorten(text));
         return new JSONObject(text.substring(a, b + 1));
     }
 
