@@ -423,6 +423,9 @@ public class SolverService extends AccessibilityService {
 
     // ---------------------------------------------------------------- hide / show
 
+    private static final int TRASH_DP = 76;     // размер окна с крестиком
+    private static final int TRASH_BOTTOM_DP = 64;
+
     private void showTrash() {
         if (trash != null && trash.isAttachedToWindow()) return;
         trash = new TextView(this);
@@ -431,31 +434,34 @@ public class SolverService extends AccessibilityService {
         trash.setTextSize(22);
         trash.setGravity(Gravity.CENTER);
         setTrashActive(false);
-        int size = dp(64);
+        int size = dp(TRASH_DP);
         WindowManager.LayoutParams lp = overlayParams(size, size,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.y = dp(70);
+        lp.y = dp(TRASH_BOTTOM_DP);
         wm.addView(trash, lp);
     }
 
+    /**
+     * Круг рисуется внутри окна с отступом, а при наведении отступ уменьшается:
+     * круг «растёт», но не выходит за края окна и не обрезается.
+     */
     private void setTrashActive(boolean active) {
         if (trash == null) return;
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         bg.setColor(active ? 0xEEDC2626 : 0xCC1F2937);
         bg.setStroke(dp(2), 0x88FFFFFF);
-        trash.setBackground(bg);
-        trash.setScaleX(active ? 1.15f : 1f);
-        trash.setScaleY(active ? 1.15f : 1f);
+        int inset = active ? dp(2) : dp(8);
+        trash.setBackground(new android.graphics.drawable.InsetDrawable(bg, inset));
     }
 
     private boolean overTrash(float rawX, float rawY) {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         float cx = dm.widthPixels / 2f;
-        float cy = dm.heightPixels - dp(70) - dp(32);
+        float cy = dm.heightPixels - dp(TRASH_BOTTOM_DP) - dp(TRASH_DP) / 2f;
         float dx = rawX - cx, dy = rawY - cy;
         return Math.sqrt(dx * dx + dy * dy) < dp(80);
     }
