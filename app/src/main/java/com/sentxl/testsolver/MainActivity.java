@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
 
     private EditText keyEt, modelEt;
     private RadioGroup modeRg;
-    private CheckBox quickCb, bannerCb, hlCb, bottomCb;
+    private CheckBox quickCb, bannerCb, hlCb, bottomCb, autoNextCb;
     private SeekBar opacitySb;
     private TextView statusTv, testTv;
     private LinearLayout root;
@@ -85,7 +85,9 @@ public class MainActivity extends Activity {
         row0.addView(gap());
         row0.addView(button("Скрыть", false, v -> toggleBubble(false)), weight());
         root.addView(row0);
-        root.addView(hint("Быстро скрыть: перетащи кнопку вниз на ✕. Вернуть: нажми на уведомление или «Показать» здесь."));
+        root.addView(hint("Нажатие: быстрый ответ. Долгое нажатие: точный ответ (дольше, но умнее).\n"
+                + "Подсказки убираются сами, когда вопрос меняется или ты прокручиваешь.\n"
+                + "Скрыть кнопку: перетащи вниз на ✕. Вернуть: уведомление или «Показать» здесь."));
 
         // --- Ключ
         section("Gemini");
@@ -128,6 +130,9 @@ public class MainActivity extends Activity {
         root.addView(hlCb);
         root.addView(bannerCb);
         root.addView(bottomCb);
+        autoNextCb = check("Сразу решать следующий вопрос", p.getBoolean(Prefs.AUTO_NEXT, false));
+        root.addView(autoNextCb);
+        root.addView(hint("Когда вопрос сменится, ответ появится сам, без нажатия. Тратит больше запросов."));
 
         section("Прозрачность кнопки");
         opacitySb = new SeekBar(this);
@@ -204,6 +209,7 @@ public class MainActivity extends Activity {
                 .putBoolean(Prefs.HIGHLIGHT, hlCb.isChecked())
                 .putBoolean(Prefs.BANNER, bannerCb.isChecked())
                 .putBoolean(Prefs.BOTTOM, bottomCb.isChecked())
+                .putBoolean(Prefs.AUTO_NEXT, autoNextCb.isChecked())
                 .putInt(Prefs.OPACITY, opacitySb.getProgress() + 15)
                 .apply();
     }

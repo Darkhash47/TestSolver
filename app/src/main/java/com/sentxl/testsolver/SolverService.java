@@ -42,36 +42,69 @@ public class SolverService extends AccessibilityService {
 
     private static final int MAX_ITEMS = 250;
 
+    private static final String TASK_TYPES =
+            "Типы заданий:\n"
+                    + "- single: один правильный вариант. Обычно правильный ответ ровно ОДИН, не выбирай несколько без причины.\n"
+                    + "- multi: несколько правильных (чекбоксы или в вопросе прямо сказано выбрать несколько).\n"
+                    + "- match: сопоставление (match, соедини, перетащи, drag and drop): слева понятия, справа "
+                    + "ответы или определения. Найди пару для КАЖДОГО левого элемента.\n"
+                    + "- order: расставить элементы в правильном порядке.\n"
+                    + "- text: открытый вопрос, поле ввода или выпадающий список. Просто напиши ответ.\n"
+                    + "Правила: отвечай на языке задания, кратко, без пояснений. Элементы интерфейса (меню, кнопки, "
+                    + "время, навигацию) пропускай. Если на экране несколько заданий, реши все.\n";
+
     private static final String SYS_TEXT =
-            "Ты помощник для решения тестов. Тебе дают список текстовых элементов с экрана телефона "
-                    + "в формате `id: текст`. Пометка [вариант] значит, что элемент это переключатель или чекбокс.\n"
-                    + "Задача: найти на экране вопросы теста и определить правильные ответы.\n"
-                    + "- Если у вопроса есть варианты ответа, в ids укажи номера элементов с правильным вариантом "
-                    + "(сам текст варианта, а не вопрос).\n"
-                    + "- ВАЖНО: обычно правильный ответ ровно ОДИН. Несколько ids давай только если это чекбоксы "
-                    + "или в вопросе прямо сказано выбрать несколько. Подумай, какой вариант точнее всего, и выбери его.\n"
-                    + "- Если вариантов нет (открытый вопрос), ids оставь пустым и напиши ответ кратко.\n"
-                    + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
-                    + "- Отвечай на языке вопроса. Элементы интерфейса (меню, кнопки, время) пропускай.\n"
-                    + "Отвечай максимально коротко, без пояснений.\n"
-                    + "Верни только JSON: {\"items\":[{\"answer\":\"б) Ньютон\",\"ids\":[3],"
-                    + "\"confidence\":90}],\"note\":\"\"}. Если вопросов на экране нет, items пустой, "
+            "Ты решаешь тесты. Дан список текстовых элементов с экрана телефона в формате `id: текст`. "
+                    + "Пометка [вариант] значит, что рядом есть переключатель или чекбокс.\n"
+                    + TASK_TYPES
+                    + "Как отвечать:\n"
+                    + "- single/multi: ids = номера элементов с текстом правильных вариантов (не вопроса).\n"
+                    + "- match: pairs = [[id левого, id правого], ...]. В answer пары коротко: «TCP → Transport; IP → Network».\n"
+                    + "- order: order = id элементов в правильном порядке.\n"
+                    + "- text: ids пустой, ответ в answer.\n"
+                    + "Верни только JSON: {\"items\":[{\"type\":\"single\",\"answer\":\"б) Ньютон\",\"ids\":[3],"
+                    + "\"pairs\":[],\"order\":[],\"confidence\":90}],\"note\":\"\"}. Если заданий нет, items пустой, "
                     + "а в note 3-5 слов почему.";
 
     private static final String SYS_SHOT =
-            "Ты помощник для решения тестов. Тебе дают скриншот экрана телефона.\n"
-                    + "Задача: найти на скриншоте вопросы теста и определить правильные ответы.\n"
-                    + "- Если у вопроса есть варианты ответа, для каждого правильного варианта верни box: рамку "
-                    + "[ymin, xmin, ymax, xmax] в координатах 0-1000 относительно скриншота, охватывающую текст варианта.\n"
-                    + "- ВАЖНО: обычно правильный ответ ровно ОДИН. Несколько рамок только если это чекбоксы "
-                    + "или в вопросе прямо сказано выбрать несколько.\n"
-                    + "- Если вариантов нет, boxes оставь пустым и напиши ответ кратко.\n"
-                    + "- В answer пиши букву или номер варианта, если он есть, и сам ответ коротко.\n"
-                    + "- Отвечай на языке вопроса.\n"
-                    + "Отвечай максимально коротко, без пояснений.\n"
-                    + "Верни только JSON: {\"items\":[{\"answer\":\"б) Ньютон\","
-                    + "\"boxes\":[[500,100,540,900]],\"confidence\":90}],\"note\":\"\"}. Если вопросов нет, "
-                    + "items пустой, а в note 3-5 слов почему.";
+            "Ты решаешь тесты по скриншоту экрана телефона. Рамка (box) это [ymin, xmin, ymax, xmax] "
+                    + "в координатах 0-1000 относительно скриншота, вокруг текста элемента.\n"
+                    + TASK_TYPES
+                    + "Как отвечать:\n"
+                    + "- single/multi: boxes = рамки правильных вариантов.\n"
+                    + "- match: pairs = [[рамка левого, рамка правого], ...]. В answer пары коротко.\n"
+                    + "- order: order = рамки элементов в правильном порядке.\n"
+                    + "- text: boxes пустой, ответ в answer.\n"
+                    + "Верни только JSON: {\"items\":[{\"type\":\"single\",\"answer\":\"б) Ньютон\","
+                    + "\"boxes\":[[500,100,540,900]],\"pairs\":[],\"order\":[],\"confidence\":90}],\"note\":\"\"}. "
+                    + "Если заданий нет, items пустой, а в note 3-5 слов почему.";
+
+    /** Цвета пар для сопоставления. */
+    private static final int[] PAIR_COLORS = {0xFF3B82F6, 0xFFF59E0B, 0xFFEC4899, 0xFF8B5CF6,
+            0xFF14B8A6, 0xFFEF4444, 0xFF84CC16, 0xFF06B6D4};
+    private static final int GREEN = 0xFF22C55E;
+
+    /** Одна подсветка на экране. text нужен, чтобы найти элемент снова после прокрутки. */
+    private static class Mark {
+        Rect rect;
+        int color;
+        String label;
+        String text;
+    }
+
+    private final List<Mark> marks = new ArrayList<>();
+    private boolean marksFromShot = false;
+    private boolean lastSolveSucceeded = false;
+    private int pendingEvents = 0;
+
+    /** Кэш ответов: тот же экран (например, пересдача теста) отвечается мгновенно. */
+    private final java.util.LinkedHashMap<String, String> cache =
+            new java.util.LinkedHashMap<String, String>(32, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) {
+                    return size() > 60;
+                }
+            };
 
     private static class Item {
         int id;
@@ -160,7 +193,103 @@ public class SolverService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Ничего не делаем: работаем только по нажатию кнопки.
+        // Следим за экраном только пока показан ответ: убираем старые подсказки, когда вопрос сменился.
+        if (event == null || (marks.isEmpty() && !isBannerShown())) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg != null && getPackageName().contentEquals(pkg)) return;
+        pendingEvents |= event.getEventType();
+        main.removeCallbacks(recheck);
+        main.postDelayed(recheck, 350);
+    }
+
+    private boolean isBannerShown() {
+        return banner != null && banner.isAttachedToWindow();
+    }
+
+    private final Runnable recheck = this::recheckScreen;
+
+    /**
+     * Экран изменился. Ищем подсвеченные варианты заново: если они на месте, двигаем рамки
+     * (прокрутка), если исчезли, значит вопрос сменился: убираем подсказки.
+     */
+    private void recheckScreen() {
+        int ev = pendingEvents;
+        pendingEvents = 0;
+        if (busy || (marks.isEmpty() && !isBannerShown())) return;
+
+        boolean changed;
+        if (marksFromShot || marks.isEmpty()) {
+            // По скриншоту элементы не отследить: убираем при прокрутке или смене окна.
+            changed = (ev & (AccessibilityEvent.TYPE_VIEW_SCROLLED | AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) != 0;
+            if (!changed && marks.isEmpty() && lastQuestionKey != null
+                    && (ev & AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) != 0) {
+                changed = !lastQuestionKey.equals(screenKey(collectItemsKeepType()));
+            }
+        } else {
+            List<Item> now = collectItemsKeepType();
+            boolean scrolled = (ev & AccessibilityEvent.TYPE_VIEW_SCROLLED) != 0;
+            // Без прокрутки: если тексты на экране стали другими, это новый вопрос
+            // (так ловим и вопросы с одинаковыми вариантами, например «Да/Нет»).
+            changed = !scrolled && lastQuestionKey != null && !lastQuestionKey.equals(screenKey(now));
+            if (!changed) {
+                int pad = dp(5);
+                List<Mark> lost = new ArrayList<>();
+                for (Mark m : marks) {
+                    Item best = null;
+                    int bestD = Integer.MAX_VALUE;
+                    for (Item it : now) {
+                        if (!it.text.equals(m.text)) continue;
+                        int d = Math.abs(it.rect.centerY() - m.rect.centerY())
+                                + Math.abs(it.rect.centerX() - m.rect.centerX());
+                        if (d < bestD) {
+                            bestD = d;
+                            best = it;
+                        }
+                    }
+                    if (best == null) {
+                        lost.add(m);
+                    } else {
+                        Rect r = new Rect(best.rect);
+                        r.inset(-pad, -pad);
+                        m.rect = r;
+                    }
+                }
+                if (scrolled) {
+                    marks.removeAll(lost);           // ушли за край экрана
+                    lastQuestionKey = screenKey(now);
+                    changed = marks.isEmpty();
+                } else {
+                    changed = !lost.isEmpty();
+                }
+                if (!changed && highlight != null) highlight.invalidate();
+            }
+        }
+        if (changed) {
+            clearOverlays();
+            if (lastSolveSucceeded && Prefs.get(this).getBoolean(Prefs.AUTO_NEXT, false)) {
+                lastSolveSucceeded = false;
+                main.postDelayed(() -> solve(false), 700);
+            }
+        }
+    }
+
+    private String lastQuestionKey = null;
+
+    /** Отпечаток экрана: по нему видно, сменился ли вопрос. */
+    private static String screenKey(List<Item> items) {
+        StringBuilder sb = new StringBuilder();
+        // Только длинные тексты (вопрос и варианты) без цифр: таймер на странице не должен считаться сменой вопроса.
+        for (Item it : items) {
+            if (it.text.length() >= 15) sb.append(it.text.replaceAll("[0-9]", "")).append('\n');
+        }
+        return String.valueOf(sb.toString().hashCode());
+    }
+
+    private List<Item> collectItemsKeepType() {
+        int t = answerType;
+        List<Item> r = collectItems();
+        answerType = t;
+        return r;
     }
 
     @Override
@@ -236,8 +365,8 @@ public class SolverService extends AccessibilityService {
 
         private final Runnable longPress = () -> {
             longFired = true;
-            clearOverlays();
             bubble.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            solve(true);
         };
 
         @Override
@@ -284,7 +413,7 @@ public class SolverService extends AccessibilityService {
                             wm.updateViewLayout(bubble, bubbleLp);
                         }
                     } else if (!longFired && e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        solve();
+                        solve(false);
                     }
                     return true;
             }
@@ -383,15 +512,19 @@ public class SolverService extends AccessibilityService {
     private void setBusy(boolean b) {
         busy = b;
         if (bubble == null) return;
-        bubble.setText(b ? "…" : "?");
+        bubble.setText(b ? (accurateRun ? "!" : "…") : "?");
         bubbleBg.setColor(b ? 0xFFF59E0B : 0xFF2563EB);
     }
 
     // ---------------------------------------------------------------- solving
 
-    private void solve() {
+    private boolean accurateRun = false;
+
+    /** accurate = долгое нажатие: модель Flash с размышлениями, медленнее, но точнее. */
+    private void solve(boolean accurate) {
         if (busy) return;
         clearOverlays();
+        accurateRun = accurate;
 
         SharedPreferences p = Prefs.get(this);
         String key = p.getString(Prefs.KEY, "").trim();
@@ -420,8 +553,9 @@ public class SolverService extends AccessibilityService {
     }
 
     private void solveText(SharedPreferences p, String key, List<Item> items) {
-        final String model = p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
-        final boolean quick = p.getBoolean(Prefs.QUICK, true);
+        final String model = accurateRun ? Prefs.ACCURATE_MODEL : p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
+        final boolean quick = !accurateRun && p.getBoolean(Prefs.QUICK, true);
+        lastQuestionKey = screenKey(items);
         StringBuilder sb = new StringBuilder();
         if (answerType == 1) sb.append("Тип ответа: переключатели (radio), правильный ответ ровно ОДИН.\n");
         else if (answerType == 2) sb.append("Тип ответа: чекбоксы, правильных может быть несколько.\n");
@@ -433,10 +567,19 @@ public class SolverService extends AccessibilityService {
             sb.append(": ").append(it.text).append('\n');
         }
         final String prompt = sb.toString();
+        final String cacheKey = (accurateRun ? "A|" : "F|") + prompt;
+        final String cached = cache.get(cacheKey);
+        if (cached != null) {
+            showResult(cached, items, 0, 0, true);
+            return;
+        }
         new Thread(() -> {
             try {
                 String res = GeminiClient.ask(key, model, quick, SYS_TEXT, prompt, null);
-                main.post(() -> showResult(res, items, 0, 0));
+                main.post(() -> {
+                    cache.put(cacheKey, res);
+                    showResult(res, items, 0, 0, false);
+                });
             } catch (Exception e) {
                 main.post(() -> fail(e.getMessage()));
             }
@@ -445,8 +588,9 @@ public class SolverService extends AccessibilityService {
 
     @TargetApi(30)
     private void solveScreenshot(SharedPreferences p, String key) {
-        final String model = p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
-        final boolean quick = p.getBoolean(Prefs.QUICK, true);
+        final String model = accurateRun ? Prefs.ACCURATE_MODEL : p.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL);
+        final boolean quick = !accurateRun && p.getBoolean(Prefs.QUICK, true);
+        lastQuestionKey = null;
         bubble.setVisibility(View.INVISIBLE);
         main.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(),
                 new TakeScreenshotCallback() {
@@ -469,7 +613,7 @@ public class SolverService extends AccessibilityService {
                                 String b64 = encode(sw);
                                 String res = GeminiClient.ask(key, model, quick, SYS_SHOT,
                                         "Реши тест на этом скриншоте.", b64);
-                                main.post(() -> showResult(res, null, w, h));
+                                main.post(() -> showResult(res, null, w, h, false));
                             } catch (Exception e) {
                                 main.post(() -> fail(e.getMessage()));
                             }
@@ -576,51 +720,82 @@ public class SolverService extends AccessibilityService {
 
     // ---------------------------------------------------------------- results
 
-    private void showResult(String raw, List<Item> items, int shotW, int shotH) {
+    private Rect rectFromBox(JSONArray b, int w, int h) {
+        if (b == null || b.length() < 4) return null;
+        int top = (int) (b.optDouble(0) / 1000.0 * h);
+        int left = (int) (b.optDouble(1) / 1000.0 * w);
+        int bottom = (int) (b.optDouble(2) / 1000.0 * h);
+        int right = (int) (b.optDouble(3) / 1000.0 * w);
+        if (right <= left || bottom <= top) return null;
+        Rect r = new Rect(left, top, right, bottom);
+        r.inset(-dp(5), -dp(5));
+        return r;
+    }
+
+    /** Добавляет подсветку элемента: по id (текстовый режим) или по рамке (скриншот). */
+    private void addMark(Object ref, List<Item> items, int w, int h, int color, String label) {
+        Mark m = new Mark();
+        m.color = color;
+        m.label = label;
+        if (ref instanceof JSONArray) {
+            m.rect = rectFromBox((JSONArray) ref, w, h);
+        } else if (items != null && ref instanceof Number) {
+            int id = ((Number) ref).intValue();
+            if (id < 0 || id >= items.size()) return;
+            m.rect = new Rect(items.get(id).rect);
+            m.rect.inset(-dp(5), -dp(5));
+            m.text = items.get(id).text;
+        }
+        if (m.rect != null) marks.add(m);
+    }
+
+    private void showResult(String raw, List<Item> items, int shotW, int shotH, boolean fromCache) {
         setBusy(false);
         SharedPreferences p = Prefs.get(this);
         try {
             JSONObject o = GeminiClient.extractJson(raw);
             JSONArray arr = o.optJSONArray("items");
-            List<Rect> rects = new ArrayList<>();
+            marks.clear();
+            marksFromShot = items == null;
             StringBuilder text = new StringBuilder();
-            int pad = dp(5);
+            int pairNo = 0;
 
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject it = arr.getJSONObject(i);
+                    String type = it.optString("type", "single");
                     String answer = it.optString("answer", "").trim();
                     int conf = it.optInt("confidence", -1);
                     if (text.length() > 0) text.append('\n');
-                    text.append("✓ ").append(answer.isEmpty() ? "?" : answer);
+                    text.append(type.equals("match") ? "⇄ " : type.equals("order") ? "↕ " : "✓ ")
+                            .append(answer.isEmpty() ? "?" : answer);
                     if (conf >= 0) text.append("  · ").append(conf).append('%');
 
-                    JSONArray ids = it.optJSONArray("ids");
-                    if (ids != null && items != null) {
-                        int maxIds = answerType == 1 ? 1 : ids.length();
-                        for (int k = 0; k < Math.min(ids.length(), maxIds); k++) {
-                            int id = ids.optInt(k, -1);
-                            if (id >= 0 && id < items.size()) {
-                                Rect r = new Rect(items.get(id).rect);
-                                r.inset(-pad, -pad);
-                                rects.add(r);
-                            }
+                    // single / multi
+                    JSONArray ids = it.optJSONArray(items != null ? "ids" : "boxes");
+                    if (ids != null) {
+                        int max = ids.length();
+                        if (items != null && (answerType == 1 || type.equals("single"))) max = Math.min(max, 1);
+                        for (int k = 0; k < max; k++) addMark(ids.opt(k), items, shotW, shotH, GREEN, null);
+                    }
+                    // match: одна и та же цифра и цвет на обоих элементах пары
+                    JSONArray pairs = it.optJSONArray("pairs");
+                    if (pairs != null) {
+                        for (int k = 0; k < pairs.length(); k++) {
+                            JSONArray pr = pairs.optJSONArray(k);
+                            if (pr == null || pr.length() < 2) continue;
+                            int color = PAIR_COLORS[pairNo % PAIR_COLORS.length];
+                            String label = String.valueOf(pairNo + 1);
+                            addMark(pr.opt(0), items, shotW, shotH, color, label);
+                            addMark(pr.opt(1), items, shotW, shotH, color, label);
+                            pairNo++;
                         }
                     }
-                    JSONArray boxes = it.optJSONArray("boxes");
-                    if (boxes != null && shotW > 0) {
-                        for (int k = 0; k < boxes.length(); k++) {
-                            JSONArray b = boxes.optJSONArray(k);
-                            if (b == null || b.length() < 4) continue;
-                            int top = (int) (b.optDouble(0) / 1000.0 * shotH);
-                            int left = (int) (b.optDouble(1) / 1000.0 * shotW);
-                            int bottom = (int) (b.optDouble(2) / 1000.0 * shotH);
-                            int right = (int) (b.optDouble(3) / 1000.0 * shotW);
-                            if (right > left && bottom > top) {
-                                Rect r = new Rect(left, top, right, bottom);
-                                r.inset(-pad, -pad);
-                                rects.add(r);
-                            }
+                    // order: номера по порядку
+                    JSONArray order = it.optJSONArray("order");
+                    if (order != null) {
+                        for (int k = 0; k < order.length(); k++) {
+                            addMark(order.opt(k), items, shotW, shotH, 0xFF3B82F6, String.valueOf(k + 1));
                         }
                     }
                 }
@@ -629,12 +804,15 @@ public class SolverService extends AccessibilityService {
                 String note = o.optString("note", "").trim();
                 text.append(note.isEmpty() ? "Вопрос на экране не найден" : note);
             }
+            lastSolveSucceeded = arr != null && arr.length() > 0;
 
             double sec = (System.currentTimeMillis() - startedAt) / 1000.0;
-            text.append(String.format(java.util.Locale.US, "\n%.1f с", sec));
+            text.append('\n').append(fromCache ? "из памяти" : String.format(java.util.Locale.US, "%.1f с", sec));
+            if (accurateRun) text.append(" · точный режим");
 
-            boolean showHl = p.getBoolean(Prefs.HIGHLIGHT, true) && !rects.isEmpty();
-            if (showHl) showHighlights(rects);
+            boolean showHl = p.getBoolean(Prefs.HIGHLIGHT, true) && !marks.isEmpty();
+            if (showHl) showHighlights();
+            else marks.clear();
             if (p.getBoolean(Prefs.BANNER, true) || !showHl) showBanner(text.toString(), false);
         } catch (Exception e) {
             fail(e.getMessage());
@@ -643,14 +821,15 @@ public class SolverService extends AccessibilityService {
 
     private void fail(String msg) {
         setBusy(false);
+        lastSolveSucceeded = false;
         showBanner("Ошибка: " + (msg == null ? "неизвестно" : msg), true);
     }
 
     // ---------------------------------------------------------------- overlays
 
-    private void showHighlights(List<Rect> rects) {
-        if (highlight == null) highlight = new HighlightView(this);
-        highlight.setRects(rects);
+    private void showHighlights() {
+        if (highlight == null) highlight = new HighlightView(this, marks);
+        highlight.invalidate();
         if (!highlight.isAttachedToWindow()) {
             WindowManager.LayoutParams lp = overlayParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -666,10 +845,11 @@ public class SolverService extends AccessibilityService {
     private void showBanner(String text, boolean error) {
         if (banner != null && banner.isAttachedToWindow()) wm.removeView(banner);
         banner = new TextView(this);
-        banner.setText(text);
+        banner.setText(text + "\n(нажми, чтобы закрыть)");
         banner.setTextColor(Color.WHITE);
-        banner.setTextSize(15);
-        banner.setMaxLines(10);
+        banner.setTextSize(14);
+        banner.setMaxLines(12);
+        banner.setLineSpacing(0, 1.1f);
         banner.setPadding(dp(14), dp(10), dp(14), dp(10));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(14));
@@ -688,45 +868,64 @@ public class SolverService extends AccessibilityService {
         lp.gravity = (bottom ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
         lp.y = bottom ? dp(64) : dp(40);
         wm.addView(banner, lp);
+
+        // Ошибки и «вопрос не найден» сами исчезают через 6 секунд.
+        if (error || marks.isEmpty()) {
+            final TextView mine = banner;
+            main.postDelayed(() -> {
+                if (banner == mine && mine.isAttachedToWindow() && marks.isEmpty()) wm.removeView(mine);
+            }, error ? 6000 : 12000);
+        }
     }
 
     private void clearOverlays() {
+        marks.clear();
+        main.removeCallbacks(recheck);
         if (highlight != null && highlight.isAttachedToWindow()) wm.removeView(highlight);
         if (banner != null && banner.isAttachedToWindow()) wm.removeView(banner);
     }
 
-    /** Прозрачный слой, который рисует зелёные рамки вокруг правильных вариантов. */
+    /** Прозрачный слой: рамки вокруг правильных вариантов и цифры для пар и порядка. */
     private static class HighlightView extends View {
-        private final List<Rect> rects = new ArrayList<>();
+        private final List<Mark> marks;
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint badge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] loc = new int[2];
-        private final float radius;
+        private final float d;
 
-        HighlightView(Context c) {
+        HighlightView(Context c, List<Mark> marks) {
             super(c);
-            float d = c.getResources().getDisplayMetrics().density;
+            this.marks = marks;
+            d = c.getResources().getDisplayMetrics().density;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(3 * d);
-            stroke.setColor(0xFF22C55E);
             fill.setStyle(Paint.Style.FILL);
-            fill.setColor(0x2622C55E);
-            radius = 10 * d;
-        }
-
-        void setRects(List<Rect> r) {
-            rects.clear();
-            rects.addAll(r);
-            invalidate();
+            label.setColor(Color.WHITE);
+            label.setTextSize(13 * d);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setTextAlign(Paint.Align.CENTER);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             getLocationOnScreen(loc);
-            for (Rect r : rects) {
-                RectF f = new RectF(r.left - loc[0], r.top - loc[1], r.right - loc[0], r.bottom - loc[1]);
+            float radius = 10 * d;
+            for (Mark m : marks) {
+                RectF f = new RectF(m.rect.left - loc[0], m.rect.top - loc[1],
+                        m.rect.right - loc[0], m.rect.bottom - loc[1]);
+                fill.setColor((m.color & 0x00FFFFFF) | 0x26000000);
+                stroke.setColor(m.color);
                 canvas.drawRoundRect(f, radius, radius, fill);
                 canvas.drawRoundRect(f, radius, radius, stroke);
+                if (m.label != null) {
+                    float r = 12 * d;
+                    float cx = f.right - r - 4 * d, cy = f.centerY();
+                    badge.setColor(m.color);
+                    canvas.drawCircle(cx, cy, r, badge);
+                    canvas.drawText(m.label, cx, cy + 4.5f * d, label);
+                }
             }
         }
     }

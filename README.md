@@ -1,7 +1,3 @@
-
-
-
-
 <div align="center">
 
 <img src="docs/icon.png" width="96" alt="Test Solver icon">
@@ -35,6 +31,11 @@ asks Google Gemini and outlines the correct option in green.
 | **Outlines the answer** | The correct option gets a green frame right on top of the test |
 | **Short text answer** | A small card at the top with the answer and a confidence score |
 | **Several questions at once** | Everything visible on screen is solved in one tap |
+| **Matching and ordering** | Drag-and-drop and "match the pairs" tasks (Cisco style): each pair gets its own colour and number, ordering tasks get 1, 2, 3… |
+| **Cleans up after itself** | When you submit and the next question appears, old hints disappear. When you scroll, the frames follow the options |
+| **Accurate mode** | Long-press the button for a smarter (a bit slower) answer on hard questions |
+| **Auto next** | Optional: the next question is solved by itself, no tap needed |
+| **Instant repeats** | A screen you already solved (for example, a retake) is answered instantly from memory |
 | **Open questions** | No options? You get a short written answer |
 | **Text and screenshot modes** | Text for web pages and apps, screenshot for questions in images (Android 11+) |
 | **Never stuck** | If one Gemini model is overloaded, the next one is used automatically |
@@ -43,11 +44,7 @@ asks Google Gemini and outlines the correct option in green.
 
 ## Video guide
 
-
-
-https://github.com/user-attachments/assets/59100028-923c-430e-9f8d-81481af7ac69
-
-
+https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
 
 ## Installation
 
@@ -83,7 +80,7 @@ If the switch is grey, see [Troubleshooting](#troubleshooting).
 **Use it**
 
 Open a test and tap the blue button on the left. It turns yellow while working, then the correct option is outlined.
-Tap the answer card or long-press the button to clear the hints.
+Hints clear by themselves when the next question appears. Long-press the button for a more accurate answer.
 
 </td></tr>
 </table>
@@ -93,7 +90,8 @@ Tap the answer card or long-press the button to clear the hints.
 | Action | How |
 |---|---|
 | Solve | Tap the button |
-| Clear hints | Tap the answer card, or long-press the button |
+| Solve accurately | Long-press the button (Flash model with thinking) |
+| Clear hints | Automatic when the question changes, or tap the answer card |
 | Move | Drag the button anywhere, it snaps to the left edge |
 | Hide | Drag the button onto the ✕ at the bottom |
 | Bring back | Tap the «Кнопка Test Solver скрыта» notification, or **Показать** (Show) in the app |
@@ -107,7 +105,7 @@ Tap the answer card or long-press the button to clear the hints.
 - Keep only the current question on screen. Less text, faster answer.
 - Every answer shows how long it took, so you can compare settings.
 
-Switch to **Flash** if you need better accuracy on harder questions.
+For a hard question, long-press the button instead: it uses Flash with thinking for that one answer.
 
 ## Troubleshooting
 
