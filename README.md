@@ -51,7 +51,11 @@ Three tabs: **Home** (status, key, quick tips and your stats), **Settings** (mod
 
 ## Video
 
-https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
+
+
+https://github.com/user-attachments/assets/ffd1888d-32b9-4286-8ea1-3390e7551e7a
+
+
 
 ## Installation
 
