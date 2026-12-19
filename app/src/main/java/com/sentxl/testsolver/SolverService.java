@@ -498,7 +498,7 @@ public class SolverService extends AccessibilityService {
             android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 0, i,
                     android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
             android.app.Notification n = new android.app.Notification.Builder(this, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_fg)
+                    .setSmallIcon(R.drawable.ic_notif)
                     .setContentTitle(I18n.t("notif_title"))
                     .setContentText(I18n.t("notif_text"))
                     .setContentIntent(pi)
