@@ -44,7 +44,11 @@ asks Google Gemini and outlines the correct option in green.
 
 ## Video guide
 
-https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
+
+
+https://github.com/user-attachments/assets/b36390c5-7526-46f6-af29-619125230fa4
+
+
 
 ## Installation
 
