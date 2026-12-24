@@ -11,9 +11,9 @@
 ![Languages](https://img.shields.io/badge/UI-RU%20%2F%20EN-0B0B10?style=flat-square)
 ![License](https://img.shields.io/badge/source-open-0B0B10?style=flat-square)
 
-**A floating button for Android that reads the test on your screen, asks Google Gemini<br>and outlines the right answer in green. One tap, about a second and a half.**
+**A floating button for Android that reads the test on your screen, asks Google Gemini<br>and outlines the right answer or types it in for you. One tap, about a second and a half.**
 
-`[ FEATURES ]` · `[ VIDEO ]` · `[ INSTALL ]` · `[ CONTROLS ]` · `[ TROUBLESHOOTING ]`
+`[ FEATURES ]` · `[ TASKS ]` · `[ VIDEO ]` · `[ INSTALL ]` · `[ CONTROLS ]` · `[ TROUBLESHOOTING ]`
 
 </div>
 
@@ -21,8 +21,9 @@
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/demo.gif" width="100%" alt="One tap demo"><br><code>[ 01 · ONE TAP ]</code></td>
-<td width="50%" align="center"><img src="docs/matching.gif" width="100%" alt="Matching demo"><br><code>[ 02 · MATCHING TASKS ]</code></td>
+<td width="33%" align="center"><img src="docs/demo.gif" width="100%" alt="One tap"><br><code>[ 01 · ONE TAP ]</code></td>
+<td width="33%" align="center"><img src="docs/fillin.gif" width="100%" alt="Fill in"><br><code>[ 02 · FILL IN ]</code></td>
+<td width="33%" align="center"><img src="docs/matching.gif" width="100%" alt="Matching"><br><code>[ 03 · MATCHING ]</code></td>
 </tr>
 </table>
 
@@ -49,7 +50,7 @@
 
 <img src="docs/screens.png" width="100%" alt="Home, Settings and Guide screens">
 
-Three tabs: **Home** (status, key, quick tips and your stats), **Settings** (model, reading mode, answers, button, language) and **Guide** (setup with one-tap shortcuts, controls, troubleshooting).
+Three tabs: **Home** (status, key, quick tips and your stats), **Settings** (model, auto fill, reading mode, answers, button, language) and **Guide** (task types, setup with one-tap shortcuts, controls, troubleshooting).
 
 ## Video
 
