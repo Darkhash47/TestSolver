@@ -234,6 +234,40 @@ public final class I18n {
                         + "AI can be wrong: check the confidence score.");
         p("version", "Версия", "Version");
         p("author", "Автор", "Author");
+
+        // ---------------------------------------------------------------- auto fill and task types
+        p("sec_auto", "АВТОЗАПОЛНЕНИЕ", "AUTO FILL");
+        p("opt_fill", "Вписывать ответы", "Type the answers");
+        p("opt_fill_d", "В поля ввода и выпадающие списки", "Into text fields and dropdowns");
+        p("opt_click", "Отмечать варианты", "Tick the options");
+        p("opt_click_d", "Сам нажимает правильные ответы", "Taps the right answers for you");
+        p("opt_drag", "Перетаскивать пары", "Drag the pairs");
+        p("opt_drag_d", "В заданиях на сопоставление, может не сработать на некоторых сайтах",
+                "In matching tasks, may not work on some sites");
+        p("auto_note", "Кнопку «Отправить» приложение никогда не нажимает само.",
+                "The app never presses Submit by itself.");
+        p("sec_types", "ТИПЫ ЗАДАНИЙ", "TASK TYPES");
+        p("ty1", "Один ответ, Верно/Неверно", "Single choice, True/False");
+        p("ty1d", "зелёная рамка на варианте", "green frame on the option");
+        p("ty2", "Несколько ответов", "Multiple choice");
+        p("ty2d", "рамки на всех правильных", "frames on every right one");
+        p("ty3", "Вписать ответ, пропуски", "Fill in, blanks");
+        p("ty3d", "ответ на поле, вписывается сам", "answer on the field, typed for you");
+        p("ty4", "Выпадающий список", "Dropdown");
+        p("ty4d", "нужный пункт выбирается сам", "the right item is picked for you");
+        p("ty5", "Сопоставление", "Matching");
+        p("ty5d", "пары одного цвета и цифры", "pairs with one colour and number");
+        p("ty6", "Порядок", "Ordering");
+        p("ty6d", "номера 1, 2, 3", "numbers 1, 2, 3");
+        p("ty7", "Таблица", "Grid");
+        p("ty7d", "ответ в каждой строке", "an answer in every row");
+        p("ty8", "Место на картинке", "Image hotspot");
+        p("ty8d", "рамка на нужном месте (скриншот)", "frame on the spot (screenshot)");
+        p("ty9", "Развёрнутый ответ", "Essay");
+        p("ty9d", "текст 3-6 предложений в поле", "3-6 sentences in the field");
+        p("ty10", "Задачи и расчёты", "Problems and maths");
+        p("ty10d", "число в точном формате", "the number in the exact format");
+        p("quick_fill", "Поля ввода заполняются сами", "Text fields are filled in for you");
         p("btn_github", "ИСХОДНЫЙ КОД НА GITHUB", "SOURCE CODE ON GITHUB");
     }
 }

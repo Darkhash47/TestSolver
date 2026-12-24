@@ -44,40 +44,54 @@ public class SolverService extends AccessibilityService {
 
     private static final String TASK_TYPES =
             "Типы заданий:\n"
-                    + "- single: один правильный вариант. Обычно правильный ответ ровно ОДИН, не выбирай несколько без причины.\n"
-                    + "- multi: несколько правильных (чекбоксы или в вопросе прямо сказано выбрать несколько).\n"
-                    + "- match: сопоставление (match, соедини, перетащи, drag and drop): слева понятия, справа "
-                    + "ответы или определения. Найди пару для КАЖДОГО левого элемента.\n"
+                    + "- single: один правильный вариант (в том числе Верно/Неверно). Обычно ответ ровно ОДИН.\n"
+                    + "- multi: несколько правильных (чекбоксы или прямо сказано выбрать несколько).\n"
+                    + "- fill: вписать ответ в поле или в пропуски в тексте (одно или несколько полей).\n"
+                    + "- dropdown: выбрать ответ в выпадающем списке (в том числе несколько списков в тексте).\n"
+                    + "- match: сопоставление (соедини, перетащи, drag and drop): пара для КАЖДОГО элемента.\n"
                     + "- order: расставить элементы в правильном порядке.\n"
-                    + "- text: открытый вопрос, поле ввода или выпадающий список. Просто напиши ответ.\n"
-                    + "Правила: отвечай на языке задания, кратко, без пояснений. Элементы интерфейса (меню, кнопки, "
-                    + "время, навигацию) пропускай. Если на экране несколько заданий, реши все.\n";
+                    + "- matrix: таблица, в каждой строке выбрать ответ в колонке.\n"
+                    + "- hotspot: нажать на нужное место картинки.\n"
+                    + "- essay: развёрнутый ответ 3-6 предложений.\n"
+                    + "- text: ответ некуда вписать, просто напиши его.\n"
+                    + "Правила: отвечай на языке задания. В полях ввода пиши только сам ответ в точном формате: "
+                    + "число без лишних слов, единицы только если они нужны, без точки в конце, регистр как в задании. "
+                    + "Если в задаче есть вычисления, посчитай внимательно. Элементы интерфейса (меню, кнопки, время) "
+                    + "пропускай. Если на экране несколько заданий, реши все.\n";
 
     private static final String SYS_TEXT =
-            "Ты решаешь тесты. Дан список текстовых элементов с экрана телефона в формате `id: текст`. "
-                    + "Пометка [вариант] значит, что рядом есть переключатель или чекбокс.\n"
+            "Ты решаешь тесты. Дан список элементов с экрана телефона в формате `id [тип]: текст`. "
+                    + "Типы: [вариант] = рядом переключатель или чекбокс; [поле ввода] = сюда вписывают ответ; "
+                    + "[список] = выпадающий список, в нём показано текущее значение.\n"
                     + TASK_TYPES
                     + "Как отвечать:\n"
-                    + "- single/multi: ids = номера элементов с текстом правильных вариантов (не вопроса).\n"
-                    + "- match: pairs = [[id левого, id правого], ...]. В answer пары коротко: «TCP → Transport; IP → Network».\n"
+                    + "- single/multi/matrix: ids = номера элементов правильных вариантов (не вопроса).\n"
+                    + "- fill/essay: fills = [{\"id\": номер [поле ввода], \"text\": \"ответ\"}] для КАЖДОГО поля. "
+                    + "Пропуски в тексте идут по порядку полей.\n"
+                    + "- dropdown: selects = [{\"id\": номер [список], \"option\": \"точный текст нужного пункта\"}].\n"
+                    + "- match: pairs = [[id того, что перетаскивают, id куда], ...]. В answer пары коротко: «TCP → Transport».\n"
                     + "- order: order = id элементов в правильном порядке.\n"
-                    + "- text: ids пустой, ответ в answer.\n"
-                    + "Верни только JSON: {\"items\":[{\"type\":\"single\",\"answer\":\"б) Ньютон\",\"ids\":[3],"
-                    + "\"pairs\":[],\"order\":[],\"confidence\":90}],\"note\":\"\"}. Если заданий нет, items пустой, "
-                    + "а в note 3-5 слов почему.";
+                    + "- text: ответ в answer.\n"
+                    + "В answer всегда коротко продублируй ответ текстом.\n"
+                    + "Верни только JSON: {\"items\":[{\"type\":\"fill\",\"answer\":\"42\",\"ids\":[],\"fills\":[{\"id\":7,"
+                    + "\"text\":\"42\"}],\"selects\":[],\"pairs\":[],\"order\":[],\"confidence\":90}],\"note\":\"\"}. "
+                    + "Если заданий нет, items пустой, а в note 3-5 слов почему.";
 
     private static final String SYS_SHOT =
             "Ты решаешь тесты по скриншоту экрана телефона. Рамка (box) это [ymin, xmin, ymax, xmax] "
-                    + "в координатах 0-1000 относительно скриншота, вокруг текста элемента.\n"
+                    + "в координатах 0-1000 относительно скриншота, вокруг элемента.\n"
                     + TASK_TYPES
                     + "Как отвечать:\n"
-                    + "- single/multi: boxes = рамки правильных вариантов.\n"
-                    + "- match: pairs = [[рамка левого, рамка правого], ...]. В answer пары коротко.\n"
+                    + "- single/multi/matrix/hotspot: boxes = рамки правильных вариантов или нужного места.\n"
+                    + "- fill/essay: fills = [{\"box\": рамка поля ввода, \"text\": \"ответ\"}] для каждого поля.\n"
+                    + "- dropdown: selects = [{\"box\": рамка списка, \"option\": \"текст пункта\"}].\n"
+                    + "- match: pairs = [[рамка того, что перетаскивают, рамка куда], ...]. В answer пары коротко.\n"
                     + "- order: order = рамки элементов в правильном порядке.\n"
-                    + "- text: boxes пустой, ответ в answer.\n"
+                    + "- text: ответ в answer.\n"
+                    + "В answer всегда коротко продублируй ответ текстом.\n"
                     + "Верни только JSON: {\"items\":[{\"type\":\"single\",\"answer\":\"б) Ньютон\","
-                    + "\"boxes\":[[500,100,540,900]],\"pairs\":[],\"order\":[],\"confidence\":90}],\"note\":\"\"}. "
-                    + "Если заданий нет, items пустой, а в note 3-5 слов почему.";
+                    + "\"boxes\":[[500,100,540,900]],\"fills\":[],\"selects\":[],\"pairs\":[],\"order\":[],"
+                    + "\"confidence\":90}],\"note\":\"\"}. Если заданий нет, items пустой, а в note 3-5 слов почему.";
 
     /** Цвета пар для сопоставления. */
     private static final int[] PAIR_COLORS = {0xFF3B82F6, 0xFFF59E0B, 0xFFEC4899, 0xFF8B5CF6,
@@ -90,7 +104,22 @@ public class SolverService extends AccessibilityService {
         int color;
         String label;
         String text;
+        String note;   // ответ, который нужно вписать или выбрать (рисуется прямо на поле)
     }
+
+    /** Действие автозаполнения: вписать, нажать, выбрать в списке или перетащить. */
+    private static class Act {
+        static final int FILL = 1, TAP = 2, SELECT = 3, DRAG = 4;
+        int kind;
+        AccessibilityNodeInfo node;
+        Rect rect;
+        Rect to;
+        String text;
+    }
+
+    private final List<Act> acts = new ArrayList<>();
+    private boolean executing = false;
+    private static final int FILL_COLOR = 0xFF2340FF;
 
     private final List<Mark> marks = new ArrayList<>();
     private boolean marksFromShot = false;
@@ -111,6 +140,8 @@ public class SolverService extends AccessibilityService {
         String text;
         Rect rect;
         boolean option;
+        int role;                    // 0 текст, 1 поле ввода, 2 выпадающий список
+        AccessibilityNodeInfo node;  // для автозаполнения
     }
 
     /** Переключатель или чекбокс на экране (часто без своего текста, подпись лежит рядом). */
@@ -196,7 +227,7 @@ public class SolverService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         // Следим за экраном только пока показан ответ: убираем старые подсказки, когда вопрос сменился.
-        if (event == null || (marks.isEmpty() && !isBannerShown())) return;
+        if (event == null || executing || (marks.isEmpty() && !isBannerShown())) return;
         CharSequence pkg = event.getPackageName();
         if (pkg != null && getPackageName().contentEquals(pkg)) return;
         pendingEvents |= event.getEventType();
@@ -217,7 +248,7 @@ public class SolverService extends AccessibilityService {
     private void recheckScreen() {
         int ev = pendingEvents;
         pendingEvents = 0;
-        if (busy || (marks.isEmpty() && !isBannerShown())) return;
+        if (busy || executing || (marks.isEmpty() && !isBannerShown())) return;
 
         boolean changed;
         if (marksFromShot || marks.isEmpty()) {
@@ -571,7 +602,9 @@ public class SolverService extends AccessibilityService {
         sb.append("Элементы экрана:\n");
         for (Item it : items) {
             sb.append(it.id);
-            if (it.option) sb.append(" [вариант]");
+            if (it.role == 1) sb.append(" [поле ввода]");
+            else if (it.role == 2) sb.append(" [список]");
+            else if (it.option) sb.append(" [вариант]");
             sb.append(": ").append(it.text).append('\n');
         }
         final String prompt = sb.toString();
@@ -702,20 +735,33 @@ public class SolverService extends AccessibilityService {
                     : (cls.contains("CheckBox") || cls.contains("Switch") || cls.contains("Toggle")) ? 2 : 0;
             if (c.rect.width() > 0 && c.rect.height() > 0) checks.add(c);
         }
+        String cls = String.valueOf(n.getClassName());
+        boolean editable = n.isEditable();
+        boolean drop = !editable && (cls.contains("Spinner") || cls.contains("ComboBox"));
         CharSequence t = n.getText();
         if (t == null || t.toString().trim().isEmpty()) t = n.getContentDescription();
-        if (t != null && n.isVisibleToUser()) {
-            String s = t.toString().replaceAll("\\s+", " ").trim();
-            if (!s.isEmpty()) {
+        if (n.isVisibleToUser() && (t != null || editable)) {
+            String s = t == null ? "" : t.toString().replaceAll("\\s+", " ").trim();
+            String hint = "";
+            if (editable && n.getHintText() != null) hint = n.getHintText().toString().replaceAll("\\s+", " ").trim();
+            if (!s.isEmpty() || editable) {
                 Rect r = new Rect();
                 n.getBoundsInScreen(r);
                 if (r.width() > 0 && r.height() > 0) {
                     if (s.length() > 250) s = s.substring(0, 250) + "…";
                     if (seen.add(s + "|" + r.toShortString())) {
                         Item it = new Item();
-                        it.text = s;
                         it.rect = r;
                         it.option = checkable || parentCheckable;
+                        it.role = editable ? 1 : drop ? 2 : 0;
+                        it.node = n;
+                        if (editable) {
+                            boolean empty = s.isEmpty() || s.equals(hint);
+                            it.text = empty ? (hint.isEmpty() ? "пусто" : "пусто, подсказка: " + hint)
+                                    : "сейчас: " + s;
+                        } else {
+                            it.text = s;
+                        }
                         out.add(it);
                     }
                 }
@@ -741,7 +787,7 @@ public class SolverService extends AccessibilityService {
     }
 
     /** Добавляет подсветку элемента: по id (текстовый режим) или по рамке (скриншот). */
-    private void addMark(Object ref, List<Item> items, int w, int h, int color, String label) {
+    private Mark addMark(Object ref, List<Item> items, int w, int h, int color, String label) {
         Mark m = new Mark();
         m.color = color;
         m.label = label;
@@ -749,12 +795,190 @@ public class SolverService extends AccessibilityService {
             m.rect = rectFromBox((JSONArray) ref, w, h);
         } else if (items != null && ref instanceof Number) {
             int id = ((Number) ref).intValue();
-            if (id < 0 || id >= items.size()) return;
+            if (id < 0 || id >= items.size()) return null;
             m.rect = new Rect(items.get(id).rect);
             m.rect.inset(-dp(5), -dp(5));
             m.text = items.get(id).text;
         }
-        if (m.rect != null) marks.add(m);
+        if (m.rect == null) return null;
+        marks.add(m);
+        return m;
+    }
+
+    private void addAct(int kind, Object ref, List<Item> items, Rect rect, Rect to, String text) {
+        Act a = new Act();
+        a.kind = kind;
+        a.rect = new Rect(rect);
+        a.to = to;
+        a.text = text;
+        if (items != null && ref instanceof Number) {
+            int id = ((Number) ref).intValue();
+            if (id >= 0 && id < items.size()) a.node = items.get(id).node;
+        }
+        acts.add(a);
+    }
+
+    // ---------------------------------------------------------------- auto fill
+
+    /**
+     * Выполняет действия по очереди, с паузами, чтобы страница успевала реагировать.
+     * Что именно делать, решают настройки: вписывать ответы, отмечать варианты, перетаскивать пары.
+     * Кнопку «Отправить» приложение никогда не нажимает само.
+     */
+    private void runActions(SharedPreferences p) {
+        boolean fill = p.getBoolean(Prefs.AUTO_FILL, true);
+        boolean tap = p.getBoolean(Prefs.AUTO_CLICK, false);
+        boolean drag = p.getBoolean(Prefs.AUTO_DRAG, false);
+        final List<Act> todo = new ArrayList<>();
+        for (Act a : acts) {
+            if ((a.kind == Act.FILL || a.kind == Act.SELECT) && fill) todo.add(a);
+            else if (a.kind == Act.TAP && tap) todo.add(a);
+            else if (a.kind == Act.DRAG && drag) todo.add(a);
+        }
+        if (todo.isEmpty()) return;
+        executing = true;
+        setBannerTouchable(false);
+        runStep(todo, 0);
+    }
+
+    private void runStep(List<Act> todo, int i) {
+        if (i >= todo.size()) {
+            // даём странице обновиться и запоминаем её новое состояние, чтобы не принять его за новый вопрос
+            main.postDelayed(() -> {
+                if (!marksFromShot) {
+                    List<Item> now = collectItemsKeepType();
+                    lastQuestionKey = screenKey(now);
+                    // текст в полях изменился: привязываем рамки к новому тексту, иначе их примут за «пропавшие»
+                    for (Mark m : marks) {
+                        if (m.note == null) continue;
+                        Item best = null;
+                        int bestD = dp(48);
+                        for (Item it : now) {
+                            int dd = Math.abs(it.rect.centerX() - m.rect.centerX()) + Math.abs(it.rect.centerY() - m.rect.centerY());
+                            if (dd < bestD) {
+                                bestD = dd;
+                                best = it;
+                            }
+                        }
+                        if (best != null) m.text = best.text;
+                    }
+                }
+                setBannerTouchable(true);
+                executing = false;
+            }, 700);
+            return;
+        }
+        Act a = todo.get(i);
+        long next = 350;
+        try {
+            if (a.kind == Act.FILL) {
+                if (!setText(a.node, a.text)) {
+                    tapAt(a.rect.centerX(), a.rect.centerY());
+                    final String txt = a.text;
+                    main.postDelayed(() -> setText(findFocus(AccessibilityNodeInfo.FOCUS_INPUT), txt), 450);
+                    next = 800;
+                }
+            } else if (a.kind == Act.TAP) {
+                tapAt(a.rect.centerX(), a.rect.centerY());
+            } else if (a.kind == Act.SELECT) {
+                tapAt(a.rect.centerX(), a.rect.centerY());
+                final String opt = a.text;
+                main.postDelayed(() -> pickOption(opt), 750);
+                next = 1400;
+            } else if (a.kind == Act.DRAG) {
+                drag(a.rect.centerX(), a.rect.centerY(), a.to.centerX(), a.to.centerY());
+                next = 1500;
+            }
+        } catch (Exception ignored) {
+        }
+        main.postDelayed(() -> runStep(todo, i + 1), next);
+    }
+
+    private boolean setText(AccessibilityNodeInfo n, String text) {
+        if (n == null || text == null) return false;
+        try {
+            n.refresh();
+            if (!n.isEditable()) return false;
+            android.os.Bundle b = new android.os.Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** После нажатия на список ищем на экране пункт с нужным текстом и нажимаем его. */
+    private void pickOption(String option) {
+        if (option == null || option.isEmpty()) return;
+        String want = option.trim().toLowerCase(java.util.Locale.ROOT);
+        Rect best = null;
+        int bestScore = 0;
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || getPackageName().contentEquals(String.valueOf(r.getPackageName()))) continue;
+                List<AccessibilityNodeInfo> found = r.findAccessibilityNodeInfosByText(option.trim());
+                for (AccessibilityNodeInfo n : found) {
+                    if (!n.isVisibleToUser() || n.isEditable()) continue;
+                    CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+                    if (t == null) continue;
+                    String s = t.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    int score = s.equals(want) ? 3 : s.startsWith(want) ? 2 : 1;
+                    if (score > bestScore) {
+                        Rect rc = new Rect();
+                        n.getBoundsInScreen(rc);
+                        if (rc.width() > 0 && rc.height() > 0) {
+                            best = rc;
+                            bestScore = score;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (best != null) tapAt(best.centerX(), best.centerY());
+    }
+
+    private void tapAt(int x, int y) {
+        android.graphics.Path path = new android.graphics.Path();
+        path.moveTo(x, y);
+        android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60))
+                .build();
+        dispatchGesture(g, null, null);
+    }
+
+    /** Перетаскивание: палец зажимает элемент, ждёт, ведёт к цели и отпускает. */
+    private void drag(int x1, int y1, int x2, int y2) {
+        android.graphics.Path hold = new android.graphics.Path();
+        hold.moveTo(x1, y1);
+        hold.lineTo(x1 + 1, y1 + 1);
+        android.graphics.Path move = new android.graphics.Path();
+        move.moveTo(x1 + 1, y1 + 1);
+        move.lineTo(x2, y2);
+        android.accessibilityservice.GestureDescription.StrokeDescription s1 =
+                new android.accessibilityservice.GestureDescription.StrokeDescription(hold, 0, 450, true);
+        android.accessibilityservice.GestureDescription.StrokeDescription s2 = s1.continueStroke(move, 0, 700, false);
+        dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(s1).build(),
+                new GestureResultCallback() {
+                    @Override
+                    public void onCompleted(android.accessibilityservice.GestureDescription d) {
+                        dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(s2).build(),
+                                null, null);
+                    }
+                }, null);
+    }
+
+    /** Пока приложение само нажимает на экран, плашка не должна перехватывать эти нажатия. */
+    private void setBannerTouchable(boolean touchable) {
+        if (banner == null || !banner.isAttachedToWindow()) return;
+        try {
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) banner.getLayoutParams();
+            if (touchable) lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            else lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            wm.updateViewLayout(banner, lp);
+        } catch (Exception ignored) {
+        }
     }
 
     private void showResult(String raw, List<Item> items, int shotW, int shotH, boolean fromCache) {
@@ -764,6 +988,7 @@ public class SolverService extends AccessibilityService {
             JSONObject o = GeminiClient.extractJson(raw);
             JSONArray arr = o.optJSONArray("items");
             marks.clear();
+            acts.clear();
             marksFromShot = items == null;
             StringBuilder text = new StringBuilder();
             int pairNo = 0;
@@ -775,7 +1000,8 @@ public class SolverService extends AccessibilityService {
                     String answer = it.optString("answer", "").trim();
                     int conf = it.optInt("confidence", -1);
                     if (text.length() > 0) text.append('\n');
-                    text.append(type.equals("match") ? "⇄ " : type.equals("order") ? "↕ " : "✓ ")
+                    text.append(type.equals("match") ? "⇄ " : type.equals("order") ? "↕ "
+                            : (type.equals("fill") || type.equals("essay")) ? "✎ " : type.equals("dropdown") ? "▾ " : "✓ ")
                             .append(answer.isEmpty() ? "?" : answer);
                     if (conf >= 0) text.append("  · ").append(conf).append('%');
 
@@ -784,7 +1010,41 @@ public class SolverService extends AccessibilityService {
                     if (ids != null) {
                         int max = ids.length();
                         if (items != null && (answerType == 1 || type.equals("single"))) max = Math.min(max, 1);
-                        for (int k = 0; k < max; k++) addMark(ids.opt(k), items, shotW, shotH, GREEN, null);
+                        if (type.equals("multi") || type.equals("matrix")) max = ids.length();
+                        for (int k = 0; k < max; k++) {
+                            Mark m = addMark(ids.opt(k), items, shotW, shotH, GREEN, null);
+                            if (m != null) addAct(Act.TAP, ids.opt(k), items, m.rect, null, null);
+                        }
+                    }
+                    // fill / essay: вписать ответ в поля
+                    JSONArray fills = it.optJSONArray("fills");
+                    if (fills != null) {
+                        for (int k = 0; k < fills.length(); k++) {
+                            JSONObject f = fills.optJSONObject(k);
+                            if (f == null) continue;
+                            Object ref = items != null ? f.opt("id") : f.optJSONArray("box");
+                            String val = f.optString("text", "");
+                            Mark m = addMark(ref, items, shotW, shotH, FILL_COLOR, null);
+                            if (m != null) {
+                                m.note = val;
+                                addAct(Act.FILL, ref, items, m.rect, null, val);
+                            }
+                        }
+                    }
+                    // dropdown: выбрать пункт в списке
+                    JSONArray selects = it.optJSONArray("selects");
+                    if (selects != null) {
+                        for (int k = 0; k < selects.length(); k++) {
+                            JSONObject f = selects.optJSONObject(k);
+                            if (f == null) continue;
+                            Object ref = items != null ? f.opt("id") : f.optJSONArray("box");
+                            String val = f.optString("option", "");
+                            Mark m = addMark(ref, items, shotW, shotH, FILL_COLOR, null);
+                            if (m != null) {
+                                m.note = "▾ " + val;
+                                addAct(Act.SELECT, ref, items, m.rect, null, val);
+                            }
+                        }
                     }
                     // match: одна и та же цифра и цвет на обоих элементах пары
                     JSONArray pairs = it.optJSONArray("pairs");
@@ -794,8 +1054,15 @@ public class SolverService extends AccessibilityService {
                             if (pr == null || pr.length() < 2) continue;
                             int color = PAIR_COLORS[pairNo % PAIR_COLORS.length];
                             String label = String.valueOf(pairNo + 1);
-                            addMark(pr.opt(0), items, shotW, shotH, color, label);
-                            addMark(pr.opt(1), items, shotW, shotH, color, label);
+                            Mark a1 = addMark(pr.opt(0), items, shotW, shotH, color, label);
+                            Mark a2 = addMark(pr.opt(1), items, shotW, shotH, color, label);
+                            if (a1 != null && a2 != null) {
+                                Act d = new Act();
+                                d.kind = Act.DRAG;
+                                d.rect = new Rect(a1.rect);
+                                d.to = new Rect(a2.rect);
+                                acts.add(d);
+                            }
                             pairNo++;
                         }
                     }
@@ -823,9 +1090,11 @@ public class SolverService extends AccessibilityService {
             }
 
             boolean showHl = p.getBoolean(Prefs.HIGHLIGHT, true) && !marks.isEmpty();
+            boolean fillHere = !marks.isEmpty();
             if (showHl) showHighlights();
             else marks.clear();
             if (p.getBoolean(Prefs.BANNER, true) || !showHl) showBanner(text.toString(), false);
+            if (fillHere) runActions(p);
         } catch (Exception e) {
             fail(e.getMessage());
         }
@@ -904,6 +1173,7 @@ public class SolverService extends AccessibilityService {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint badge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint noteText = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] loc = new int[2];
         private final float d;
 
@@ -918,6 +1188,9 @@ public class SolverService extends AccessibilityService {
             label.setTextSize(13 * d);
             label.setTypeface(Typeface.DEFAULT_BOLD);
             label.setTextAlign(Paint.Align.CENTER);
+            noteText.setColor(Color.WHITE);
+            noteText.setTextSize(13 * d);
+            noteText.setTypeface(Typeface.DEFAULT_BOLD);
         }
 
         @Override
@@ -931,6 +1204,21 @@ public class SolverService extends AccessibilityService {
                 stroke.setColor(m.color);
                 canvas.drawRoundRect(f, radius, radius, fill);
                 canvas.drawRoundRect(f, radius, radius, stroke);
+                if (m.note != null && !m.note.isEmpty()) {
+                    String n = m.note;
+                    float maxW = Math.max(f.width() - 16 * d, 60 * d);
+                    while (n.length() > 1 && noteText.measureText("✎ " + n) > maxW - 16 * d) {
+                        n = n.substring(0, n.length() - 2) + "…";
+                    }
+                    String shown = n.startsWith("▾") ? n : "✎ " + n;
+                    float tw = noteText.measureText(shown);
+                    float ph = 22 * d;
+                    float px = f.left + 6 * d, py = f.centerY() - ph / 2f;
+                    if (f.height() < ph + 4 * d) py = f.top - ph - 4 * d;   // поле низкое: подпись над ним
+                    badge.setColor(m.color);
+                    canvas.drawRoundRect(new RectF(px, py, px + tw + 16 * d, py + ph), 6 * d, 6 * d, badge);
+                    canvas.drawText(shown, px + 8 * d, py + ph / 2f + 4.5f * d, noteText);
+                }
                 if (m.label != null) {
                     float r = 12 * d;
                     float cx = f.right - r - 4 * d, cy = f.centerY();

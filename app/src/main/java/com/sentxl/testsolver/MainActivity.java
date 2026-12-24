@@ -334,7 +334,7 @@ public class MainActivity extends Activity {
         // как пользоваться
         p.addView(section(I18n.t("sec_quick")));
         LinearLayout q = glass();
-        String[] qs = {"quick_tap", "quick_long", "quick_drag", "quick_auto"};
+        String[] qs = {"quick_tap", "quick_long", "quick_fill", "quick_drag", "quick_auto"};
         for (int i = 0; i < qs.length; i++) {
             TextView line = tv("↳  " + I18n.t(qs[i]), 15, TEXT, null);
             line.setPadding(0, i == 0 ? 0 : dp(10), 0, 0);
@@ -515,6 +515,18 @@ public class MainActivity extends Activity {
         a.addView(toggle("opt_auto", Prefs.AUTO_NEXT, false, true));
         p.addView(a);
 
+        // автозаполнение
+        p.addView(section(I18n.t("sec_auto")));
+        LinearLayout af = glass();
+        af.setPadding(dp(18), dp(4), dp(18), dp(4));
+        af.addView(toggle("opt_fill", Prefs.AUTO_FILL, true, false));
+        af.addView(toggle("opt_click", Prefs.AUTO_CLICK, false, true));
+        af.addView(toggle("opt_drag", Prefs.AUTO_DRAG, false, true));
+        TextView an = tv(I18n.t("auto_note"), 12, MUTED, null);
+        an.setPadding(0, dp(2), 0, dp(14));
+        af.addView(an);
+        p.addView(af);
+
         // кнопка
         p.addView(section(I18n.t("sec_button")));
         LinearLayout b = glass();
@@ -680,6 +692,18 @@ public class MainActivity extends Activity {
             c.addView(r);
         }
         p.addView(c);
+
+        // какие задания умеет решать
+        p.addView(section(I18n.t("sec_types")));
+        LinearLayout ty = glass();
+        for (int i = 1; i <= 10; i++) {
+            LinearLayout r = new LinearLayout(this);
+            r.setPadding(0, i == 1 ? 0 : dp(12), 0, 0);
+            r.addView(tv("↳ " + I18n.t("ty" + i), 14, TEXT, medium), new LinearLayout.LayoutParams(0, -2, 1.1f));
+            r.addView(tv(I18n.t("ty" + i + "d"), 14, MUTED, null), new LinearLayout.LayoutParams(0, -2, 1f));
+            ty.addView(r);
+        }
+        p.addView(ty);
 
         // проблемы: раскрывающиеся пункты
         p.addView(section(I18n.t("sec_trouble")));

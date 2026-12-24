@@ -32,6 +32,8 @@
 |:--|:--|
 | **↳ Outlined answer** | The right option gets a green frame right on top of the test |
 | **↳ Answer card** | The answer as text with a confidence score and the time it took |
+| **↳ Fill-in answers** | Text fields, blanks in a sentence and dropdowns: the answer is shown on the field and typed in for you |
+| **↳ Auto fill** | Optional: tick the right options and drag the pairs automatically. Submit is always up to you |
 | **↳ Matching and ordering** | Drag-and-drop and "match the pairs" tasks: each pair gets its own colour and number, ordering tasks get 1, 2, 3 |
 | **↳ Several questions at once** | Everything visible on screen is solved in one tap |
 | **↳ Cleans up after itself** | Submit, and the old hints disappear. Scroll, and the frames follow the options |
@@ -51,11 +53,23 @@ Three tabs: **Home** (status, key, quick tips and your stats), **Settings** (mod
 
 ## Video
 
+https://github.com/user-attachments/assets/REPLACE-WITH-VIDEO-LINK
 
+## Supported tasks
 
-https://github.com/user-attachments/assets/ffd1888d-32b9-4286-8ea1-3390e7551e7a
-
-
+| Task | What you get |
+|:--|:--|
+| Single choice, True/False | Green frame on the right option |
+| Multiple choice | Frames on every right option |
+| Fill in the blank, short answer | Answer drawn on the field and typed in |
+| Several blanks in one text | Each field gets its own answer |
+| Dropdown | The right item is picked in the list |
+| Matching, drag and drop | Pairs with the same colour and number, optional auto drag |
+| Ordering | Numbers 1, 2, 3 on the items |
+| Grid (rows × columns) | An answer in every row |
+| Image hotspot | Frame on the right spot (screenshot mode) |
+| Essay | 3-6 sentences typed into the field |
+| Problems and maths | The number in the exact format the task expects |
 
 ## Installation
 

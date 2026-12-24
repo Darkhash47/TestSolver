@@ -225,10 +225,10 @@ public final class GeminiClient {
         gen.put("temperature", 0);
         gen.put("responseMimeType", "application/json");
         if (thinkMode == 0) {
-            gen.put("maxOutputTokens", 400);
+            gen.put("maxOutputTokens", 1200);
             gen.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));
         } else if (thinkMode == 1) {
-            gen.put("maxOutputTokens", 600);
+            gen.put("maxOutputTokens", 1500);
             gen.put("thinkingConfig", new JSONObject().put("thinkingLevel", "minimal"));
         }
         body.put("generationConfig", gen);
